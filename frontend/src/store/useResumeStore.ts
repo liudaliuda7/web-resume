@@ -1,0 +1,188 @@
+import { create } from 'zustand';
+import { immer } from 'zustand/middleware/immer';
+import { v4 as uuidv4 } from 'uuid';
+import { ResumeData, PersonalInfo, WorkExperience, Education, Skill, emptyResumeData } from '@/types/resume';
+
+interface ResumeListItem {
+  id: number;
+  title: string;
+  updatedAt: string;
+}
+
+interface ResumeState {
+  currentResumeId: number | null;
+  title: string;
+  data: ResumeData;
+  isDirty: boolean;
+  resumeList: ResumeListItem[];
+
+  updatePersonalInfo: (field: keyof PersonalInfo, value: string) => void;
+
+  addWorkExperience: () => void;
+  updateWorkExperience: (id: string, field: keyof WorkExperience, value: string) => void;
+  removeWorkExperience: (id: string) => void;
+
+  addEducation: () => void;
+  updateEducation: (id: string, field: keyof Education, value: string) => void;
+  removeEducation: (id: string) => void;
+
+  addSkillCategory: () => void;
+  updateSkillCategory: (id: string, category: string) => void;
+  addSkillItem: (categoryId: string, item: string) => void;
+  removeSkillItem: (categoryId: string, item: string) => void;
+  removeSkillCategory: (id: string) => void;
+
+  setResumeData: (data: ResumeData, id?: number, title?: string) => void;
+  setTitle: (title: string) => void;
+  resetToEmpty: () => void;
+  markClean: () => void;
+  setResumeList: (list: ResumeListItem[]) => void;
+}
+
+export const useResumeStore = create<ResumeState>()(
+  immer((set) => ({
+    currentResumeId: null,
+    title: 'Untitled Resume',
+    data: emptyResumeData,
+    isDirty: false,
+    resumeList: [],
+
+    updatePersonalInfo: (field, value) =>
+      set((state) => {
+        state.data.personalInfo[field] = value;
+        state.isDirty = true;
+      }),
+
+    addWorkExperience: () =>
+      set((state) => {
+        state.data.workExperience.push({
+          id: uuidv4(),
+          company: '',
+          position: '',
+          startDate: '',
+          endDate: '',
+          description: '',
+        });
+        state.isDirty = true;
+      }),
+
+    updateWorkExperience: (id, field, value) =>
+      set((state) => {
+        const item = state.data.workExperience.find((w) => w.id === id);
+        if (item) {
+          (item as any)[field] = value;
+          state.isDirty = true;
+        }
+      }),
+
+    removeWorkExperience: (id) =>
+      set((state) => {
+        state.data.workExperience = state.data.workExperience.filter((w) => w.id !== id);
+        state.isDirty = true;
+      }),
+
+    addEducation: () =>
+      set((state) => {
+        state.data.education.push({
+          id: uuidv4(),
+          institution: '',
+          degree: '',
+          field: '',
+          startDate: '',
+          endDate: '',
+          gpa: '',
+        });
+        state.isDirty = true;
+      }),
+
+    updateEducation: (id, field, value) =>
+      set((state) => {
+        const item = state.data.education.find((e) => e.id === id);
+        if (item) {
+          (item as any)[field] = value;
+          state.isDirty = true;
+        }
+      }),
+
+    removeEducation: (id) =>
+      set((state) => {
+        state.data.education = state.data.education.filter((e) => e.id !== id);
+        state.isDirty = true;
+      }),
+
+    addSkillCategory: () =>
+      set((state) => {
+        state.data.skills.push({
+          id: uuidv4(),
+          category: '',
+          items: [],
+        });
+        state.isDirty = true;
+      }),
+
+    updateSkillCategory: (id, category) =>
+      set((state) => {
+        const skill = state.data.skills.find((s) => s.id === id);
+        if (skill) {
+          skill.category = category;
+          state.isDirty = true;
+        }
+      }),
+
+    addSkillItem: (categoryId, item) =>
+      set((state) => {
+        const skill = state.data.skills.find((s) => s.id === categoryId);
+        if (skill && !skill.items.includes(item)) {
+          skill.items.push(item);
+          state.isDirty = true;
+        }
+      }),
+
+    removeSkillItem: (categoryId, item) =>
+      set((state) => {
+        const skill = state.data.skills.find((s) => s.id === categoryId);
+        if (skill) {
+          skill.items = skill.items.filter((i) => i !== item);
+          state.isDirty = true;
+        }
+      }),
+
+    removeSkillCategory: (id) =>
+      set((state) => {
+        state.data.skills = state.data.skills.filter((s) => s.id !== id);
+        state.isDirty = true;
+      }),
+
+    setResumeData: (data, id, title) =>
+      set((state) => {
+        state.data = data;
+        if (id !== undefined) state.currentResumeId = id;
+        if (title !== undefined) state.title = title;
+        state.isDirty = false;
+      }),
+
+    setTitle: (title) =>
+      set((state) => {
+        state.title = title;
+        state.isDirty = true;
+      }),
+
+    resetToEmpty: () =>
+      set((state) => {
+        state.currentResumeId = null;
+        state.title = 'Untitled Resume';
+        state.data = emptyResumeData;
+        state.isDirty = false;
+      }),
+
+    markClean: () =>
+      set((state) => {
+        state.isDirty = false;
+      }),
+
+    setResumeList: (list) =>
+      set((state) => {
+        state.resumeList = list;
+      }),
+  }))
+);

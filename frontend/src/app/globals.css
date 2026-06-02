@@ -1,0 +1,27 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  background-color: #F3F4F6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.a4-page {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 15mm;
+  background: white;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  transform-origin: top center;
+}
+
+@media print {
+  .a4-page {
+    box-shadow: none;
+    margin: 0;
+    padding: 15mm;
+  }
+}
