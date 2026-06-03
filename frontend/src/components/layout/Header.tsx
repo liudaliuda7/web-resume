@@ -30,8 +30,9 @@ export function Header() {
       markClean();
       setSnackbar({ open: true, message: 'Saved successfully', severity: 'success' });
       loadResumeList();
-    } catch {
-      setSnackbar({ open: true, message: 'Failed to save', severity: 'error' });
+    } catch (err: any) {
+      const message = err?.response?.data?.message || err?.message || 'Failed to save';
+      setSnackbar({ open: true, message, severity: 'error' });
     } finally {
       setSaving(false);
     }

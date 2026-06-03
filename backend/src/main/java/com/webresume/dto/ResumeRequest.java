@@ -1,12 +1,13 @@
 package com.webresume.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 public class ResumeRequest {
     @NotBlank
     private String title;
 
-    @NotBlank
+    @NotNull
     private String data;
 
     public String getTitle() { return title; }

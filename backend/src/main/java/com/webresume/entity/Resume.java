@@ -13,6 +13,7 @@ public class Resume {
     @Column(nullable = false)
     private String title;
 
+    @Lob
     @Column(columnDefinition = "CLOB")
     private String data;
 
