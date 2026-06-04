@@ -17,6 +17,10 @@ export function PdfImportButton() {
     try {
       const { importResumeFromPdf } = await import('@/lib/pdf/importPdf');
       const parsed = await importResumeFromPdf(file);
+      if (!parsed.personalInfo?.fullName && !parsed.personalInfo?.email && !parsed.personalInfo?.phone) {
+        console.warn('PDF import: no data extracted from the file');
+        return;
+      }
       const merged: ResumeData = {
         ...emptyResumeData,
         ...parsed,

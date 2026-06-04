@@ -5,13 +5,19 @@ export async function importResumeFromPdf(file: File): Promise<Partial<ResumeDat
   pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
   const arrayBuffer = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+  const data = new Uint8Array(arrayBuffer);
+  const pdf = await pdfjsLib.getDocument({
+    data,
+    disableAutoFetch: true,
+    disableStream: true,
+  }).promise;
 
   let fullText = '';
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const textContent = await page.getTextContent();
     const pageText = textContent.items
+      .filter((item: any) => item.str != null)
       .map((item: any) => item.str)
       .join(' ');
     fullText += pageText + '\n';
