@@ -1,0 +1,149 @@
+- generic [ref=e1]:
+  - alert [ref=e2]
+  - generic [ref=e3]:
+    - banner [ref=e4]:
+      - generic [ref=e5]:
+        - heading "ResumeBuilder" [level=6] [ref=e6]
+        - textbox [ref=e9]: Untitled Resume
+        - button "New" [ref=e10] [cursor=pointer]:
+          - img [ref=e12]
+          - text: New
+        - button "Save" [ref=e105] [cursor=pointer]:
+          - img [ref=e107]
+          - text: Save
+        - button "Export PDF" [ref=e14] [cursor=pointer]:
+          - img [ref=e16]
+          - text: Export PDF
+        - button "Import PDF" [ref=e18] [cursor=pointer]:
+          - img [ref=e20]
+          - text: Import PDF
+        - paragraph
+        - button [ref=e22] [cursor=pointer]:
+          - img [ref=e23]
+    - generic [ref=e25]:
+      - generic [ref=e27]:
+        - generic [ref=e28]:
+          - heading "Personal Information" [level=3] [ref=e29]:
+            - button "Personal Information" [expanded] [ref=e30] [cursor=pointer]:
+              - heading "Personal Information" [level=6] [ref=e32]
+              - img [ref=e34]
+          - region [ref=e39]:
+            - generic [ref=e41]:
+              - generic [ref=e42]:
+                - generic [ref=e109]: Full Name
+                - generic [ref=e43]:
+                  - textbox "Full Name" [ref=e44]: John Doe
+                  - group:
+                    - generic: Full Name
+              - generic [ref=e45]:
+                - generic [ref=e111]: Email
+                - generic [ref=e46]:
+                  - textbox "Email" [ref=e47]: john.doe@example.com
+                  - group:
+                    - generic: Email
+              - generic [ref=e48]:
+                - generic [ref=e114]: Phone
+                - generic [ref=e49]:
+                  - textbox "Phone" [ref=e50]: +1 (555) 123-4567
+                  - group:
+                    - generic: Phone
+              - generic [ref=e51]:
+                - generic [ref=e116]: Location
+                - generic [ref=e52]:
+                  - textbox "Location" [ref=e53]: New York, NY
+                  - group:
+                    - generic: Location
+              - generic [ref=e54]:
+                - generic: LinkedIn
+                - generic [ref=e55]:
+                  - textbox "LinkedIn" [ref=e56]
+                  - group:
+                    - generic: LinkedIn
+              - generic [ref=e57]:
+                - generic: Website
+                - generic [ref=e58]:
+                  - textbox "Website" [ref=e59]
+                  - group:
+                    - generic: Website
+              - generic [ref=e60]:
+                - generic [ref=e118]: Professional Summary
+                - generic [ref=e61]:
+                  - textbox "Professional Summary" [ref=e62]: Experienced software engineer with 5 years of experience.
+                  - group:
+                    - generic: Professional Summary
+        - generic [ref=e63]:
+          - heading "Work Experience" [level=3] [ref=e64]:
+            - button "Work Experience" [expanded] [ref=e65] [cursor=pointer]:
+              - heading "Work Experience" [level=6] [ref=e67]
+              - img [ref=e69]
+          - region [ref=e74]:
+            - generic [ref=e76]:
+              - generic [ref=e122]:
+                - button [ref=e123] [cursor=pointer]:
+                  - img [ref=e124]
+                - generic [ref=e126]:
+                  - generic [ref=e127]:
+                    - generic [ref=e150]: Company
+                    - generic [ref=e128]:
+                      - textbox "Company" [ref=e129]: Tech Corp
+                      - group:
+                        - generic: Company
+                  - generic [ref=e130]:
+                    - generic [ref=e151]: Position
+                    - generic [ref=e131]:
+                      - textbox "Position" [ref=e132]: Senior Engineer
+                      - group:
+                        - generic: Position
+                  - generic [ref=e133]:
+                    - generic [ref=e152]: Start Date
+                    - generic [ref=e134]:
+                      - textbox "Start Date" [ref=e135]:
+                        - /placeholder: YYYY-MM
+                        - text: 2020-01
+                      - group:
+                        - generic: Start Date
+                  - generic [ref=e136]:
+                    - generic [ref=e153]: End Date
+                    - generic [ref=e137]:
+                      - textbox "End Date" [ref=e138]:
+                        - /placeholder: YYYY-MM or Present
+                        - text: 2024-12
+                      - group:
+                        - generic: End Date
+                  - generic [ref=e139]:
+                    - generic [ref=e154]: Description
+                    - generic [ref=e140]:
+                      - textbox "Description" [ref=e141]: Developed core product features using React and Node.js.
+                      - group:
+                        - generic: Description
+                    - paragraph [ref=e142]: One bullet point per line
+              - button "Add Experience" [ref=e77] [cursor=pointer]:
+                - img [ref=e79]
+                - text: Add Experience
+        - heading "Education" [level=3] [ref=e82]:
+          - button "Education" [active] [ref=e83] [cursor=pointer]:
+            - heading "Education" [level=6] [ref=e85]
+            - img [ref=e87]
+        - heading "Skills" [level=3] [ref=e90]:
+          - button "Skills" [ref=e91] [cursor=pointer]:
+            - heading "Skills" [level=6] [ref=e93]
+            - img [ref=e95]
+      - generic [ref=e100]:
+        - generic [ref=e101]:
+          - heading "John Doe" [level=1] [ref=e110]
+          - generic [ref=e112]:
+            - generic [ref=e113]: john.doe@example.com
+            - generic [ref=e115]: "| +1 (555) 123-4567"
+            - generic [ref=e117]: "| New York, NY"
+        - generic [ref=e119]:
+          - heading "Professional Summary" [level=2] [ref=e120]
+          - paragraph [ref=e121]: Experienced software engineer with 5 years of experience.
+        - generic [ref=e143]:
+          - heading "Experience" [level=2] [ref=e144]
+          - generic [ref=e145]:
+            - generic [ref=e146]:
+              - strong [ref=e147]: Senior Engineer
+              - generic [ref=e148]: 2020-01 - 2024-12
+            - generic [ref=e149]: Tech Corp
+            - list [ref=e155]:
+              - listitem [ref=e156]: Developed core product features using React and Node.js.

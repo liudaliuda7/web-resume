@@ -1,0 +1,95 @@
+- generic [ref=e1]:
+  - alert [ref=e2]
+  - generic [ref=e30]:
+    - banner [ref=e31]:
+      - generic [ref=e32]:
+        - heading "ResumeBuilder" [level=6] [ref=e33]
+        - textbox [ref=e36]: Untitled Resume
+        - button "New" [ref=e37] [cursor=pointer]:
+          - img [ref=e39]
+          - text: New
+        - button "Save" [ref=e41] [cursor=pointer]:
+          - img [ref=e43]
+          - text: Save
+        - button "Export PDF" [ref=e45] [cursor=pointer]:
+          - img [ref=e47]
+          - text: Export PDF
+        - button "Import PDF" [ref=e49] [cursor=pointer]:
+          - img [ref=e51]
+          - text: Import PDF
+        - paragraph
+        - button [ref=e53] [cursor=pointer]:
+          - img [ref=e54]
+    - generic [ref=e56]:
+      - generic [ref=e58]:
+        - generic [ref=e59]:
+          - heading "Personal Information" [level=3] [ref=e60]:
+            - button "Personal Information" [expanded] [ref=e61] [cursor=pointer]:
+              - heading "Personal Information" [level=6] [ref=e63]
+              - img [ref=e65]
+          - region [ref=e70]:
+            - generic [ref=e72]:
+              - generic [ref=e73]:
+                - generic: Full Name
+                - generic [ref=e74]:
+                  - textbox "Full Name" [ref=e75]
+                  - group:
+                    - generic: Full Name
+              - generic [ref=e76]:
+                - generic [ref=e77]: Email
+                - generic [ref=e78]:
+                  - textbox "Email" [active] [ref=e79]: test@example.com
+                  - group:
+                    - generic: Email
+              - generic [ref=e80]:
+                - generic: Phone
+                - generic [ref=e81]:
+                  - textbox "Phone" [ref=e82]
+                  - group:
+                    - generic: Phone
+              - generic [ref=e83]:
+                - generic: Location
+                - generic [ref=e84]:
+                  - textbox "Location" [ref=e85]
+                  - group:
+                    - generic: Location
+              - generic [ref=e86]:
+                - generic: LinkedIn
+                - generic [ref=e87]:
+                  - textbox "LinkedIn" [ref=e88]
+                  - group:
+                    - generic: LinkedIn
+              - generic [ref=e89]:
+                - generic: Website
+                - generic [ref=e90]:
+                  - textbox "Website" [ref=e91]
+                  - group:
+                    - generic: Website
+              - generic [ref=e92]:
+                - generic: Professional Summary
+                - generic [ref=e93]:
+                  - textbox "Professional Summary" [ref=e94]
+                  - group:
+                    - generic: Professional Summary
+        - generic [ref=e95]:
+          - heading "Work Experience" [level=3] [ref=e96]:
+            - button "Work Experience" [expanded] [ref=e97] [cursor=pointer]:
+              - heading "Work Experience" [level=6] [ref=e99]
+              - img [ref=e101]
+          - region [ref=e106]:
+            - button "Add Experience" [ref=e109] [cursor=pointer]:
+              - img [ref=e111]
+              - text: Add Experience
+        - heading "Education" [level=3] [ref=e114]:
+          - button "Education" [ref=e115] [cursor=pointer]:
+            - heading "Education" [level=6] [ref=e117]
+            - img [ref=e119]
+        - heading "Skills" [level=3] [ref=e122]:
+          - button "Skills" [ref=e123] [cursor=pointer]:
+            - heading "Skills" [level=6] [ref=e125]
+            - img [ref=e127]
+      - generic [ref=e132]:
+        - generic [ref=e133]:
+          - heading "Your Name" [level=1] [ref=e134]
+          - generic [ref=e136]: test@example.com
+        - paragraph [ref=e138]: Start filling in the editor to see your resume here

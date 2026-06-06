@@ -8,12 +8,14 @@ import { useState } from 'react';
 
 export function PdfExportButton() {
   const title = useResumeStore((s) => s.title);
+  const data = useResumeStore((s) => s.data);
   const [exporting, setExporting] = useState(false);
 
   const handleExport = async () => {
     setExporting(true);
     try {
-      await exportResumeToPdf(title || 'resume');
+      const json = JSON.stringify(data);
+      await exportResumeToPdf(title || 'resume', json);
     } catch (err) {
       console.error('Export failed:', err);
     } finally {

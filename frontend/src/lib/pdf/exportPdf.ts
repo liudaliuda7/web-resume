@@ -1,7 +1,10 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 
-export async function exportResumeToPdf(fileName: string): Promise<void> {
+const RESUME_MARKER_BEGIN = '___RESUME_DATA_BEGIN___';
+const RESUME_MARKER_END = '___RESUME_DATA_END___';
+
+export async function exportResumeToPdf(fileName: string, resumeData?: string): Promise<void> {
   const element = document.getElementById('resume-preview');
   if (!element) throw new Error('Preview element not found');
 
@@ -21,6 +24,22 @@ export async function exportResumeToPdf(fileName: string): Promise<void> {
   const pdfWidth = pdf.internal.pageSize.getWidth();
   const pdfHeight = pdf.internal.pageSize.getHeight();
 
+  // Add the visual screenshot
   pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+
+  // Embed the raw resume JSON as invisible text so it can be re-imported
+  if (resumeData) {
+    // Use tiny font + white color at the bottom of the page — visually invisible,
+    // but extractable by pdfjs-dist text extraction
+    pdf.setFontSize(1);
+    pdf.setTextColor(255, 255, 255); // white on white
+    pdf.text(
+      RESUME_MARKER_BEGIN + resumeData + RESUME_MARKER_END,
+      0,
+      pdfHeight - 0.5, // bottom edge
+      { maxWidth: pdfWidth }
+    );
+  }
+
   pdf.save(`${fileName}.pdf`);
 }
