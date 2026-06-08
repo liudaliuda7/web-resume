@@ -4,6 +4,19 @@ import { jsPDF } from 'jspdf';
 const RESUME_MARKER_BEGIN = '___RESUME_DATA_BEGIN___';
 const RESUME_MARKER_END = '___RESUME_DATA_END___';
 
+// Cache for loaded font binary
+let fontBinary: ArrayBuffer | null = null;
+
+async function loadChineseFont(): Promise<ArrayBuffer> {
+  if (fontBinary) return fontBinary;
+  const response = await fetch('/fonts/NotoSansSC-Regular.otf');
+  if (!response.ok) {
+    throw new Error(`Failed to load Chinese font: ${response.status}`);
+  }
+  fontBinary = await response.arrayBuffer();
+  return fontBinary;
+}
+
 export async function exportResumeToPdf(fileName: string, resumeData?: string): Promise<void> {
   const element = document.getElementById('resume-preview');
   if (!element) throw new Error('Preview element not found');
@@ -27,19 +40,44 @@ export async function exportResumeToPdf(fileName: string, resumeData?: string): 
   // Add the visual screenshot
   pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
 
+  // Load and register Chinese font for text embedding
+  try {
+    const fontBuffer = await loadChineseFont();
+    const fontBase64 = arrayBufferToBase64(fontBuffer);
+    pdf.addFileToVFS('NotoSansSC-Regular.otf', fontBase64);
+    pdf.addFont('NotoSansSC-Regular.otf', 'NotoSansSC', 'normal');
+    pdf.setFont('NotoSansSC');
+  } catch (e) {
+    console.warn('[PDF Export] Failed to load Chinese font, falling back to default:', e);
+  }
+
   // Embed the raw resume JSON as invisible text so it can be re-imported
   if (resumeData) {
-    // Use tiny font + white color at the bottom of the page — visually invisible,
-    // but extractable by pdfjs-dist text extraction
+    const payload = RESUME_MARKER_BEGIN + resumeData + RESUME_MARKER_END;
     pdf.setFontSize(1);
-    pdf.setTextColor(255, 255, 255); // white on white
-    pdf.text(
-      RESUME_MARKER_BEGIN + resumeData + RESUME_MARKER_END,
-      0,
-      pdfHeight - 0.5, // bottom edge
-      { maxWidth: pdfWidth }
-    );
+    pdf.setTextColor(255, 255, 255);
+    // Split payload into chunks to avoid line-break issues in jsPDF
+    const chunkSize = 2000;
+    for (let i = 0; i < payload.length; i += chunkSize) {
+      const chunk = payload.slice(i, i + chunkSize);
+      pdf.text(chunk, 0, pdfHeight - 0.5);
+    }
+
+    // Also store in metadata as fallback
+    pdf.setProperties({
+      subject: payload,
+    });
   }
 
   pdf.save(`${fileName}.pdf`);
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const len = bytes.byteLength;
+  for (let i = 0; i < len; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
 }
