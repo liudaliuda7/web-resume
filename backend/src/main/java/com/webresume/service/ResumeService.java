@@ -3,15 +3,15 @@ package com.webresume.service;
 import com.webresume.dto.ResumeRequest;
 import com.webresume.dto.ResumeResponse;
 import com.webresume.dto.TemplateResponse;
-import com.webresume.entity.Resume;
-import com.webresume.entity.Template;
-import com.webresume.entity.User;
+import com.webresume.entity.*;
+import com.webresume.repository.ResumeCollaboratorRepository;
 import com.webresume.repository.ResumeRepository;
 import com.webresume.repository.TemplateRepository;
 import com.webresume.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -21,27 +21,50 @@ public class ResumeService {
     private final ResumeRepository resumeRepository;
     private final UserRepository userRepository;
     private final TemplateRepository templateRepository;
+    private final ResumeCollaboratorRepository collaboratorRepository;
+    private final ResumePermissionService permissionService;
 
-    public ResumeService(ResumeRepository resumeRepository, UserRepository userRepository, TemplateRepository templateRepository) {
+    public ResumeService(ResumeRepository resumeRepository, UserRepository userRepository,
+                         TemplateRepository templateRepository,
+                         ResumeCollaboratorRepository collaboratorRepository,
+                         ResumePermissionService permissionService) {
         this.resumeRepository = resumeRepository;
         this.userRepository = userRepository;
         this.templateRepository = templateRepository;
+        this.collaboratorRepository = collaboratorRepository;
+        this.permissionService = permissionService;
     }
 
     @Transactional(readOnly = true)
     public List<ResumeResponse> listByUser(String email) {
         User user = getUserByEmail(email);
-        return resumeRepository.findByUserIdOrderByUpdatedAtDesc(user.getId())
+        List<ResumeResponse> owned = resumeRepository.findByUserIdOrderByUpdatedAtDesc(user.getId())
                 .stream()
                 .map(this::toResponse)
+                .collect(Collectors.toList());
+        return owned;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ResumeResponse> listSharedWithUser(String email) {
+        User user = getUserByEmail(email);
+        List<ResumeCollaborator> collaborations = collaboratorRepository.findByUserIdAndStatus(
+            user.getId(), InvitationStatus.ACCEPTED);
+        return collaborations.stream()
+                .map(c -> toResponse(c.getResume()))
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
+    public List<ResumeResponse> listAllAccessible(String email) {
+        List<ResumeResponse> all = new ArrayList<>(listByUser(email));
+        all.addAll(listSharedWithUser(email));
+        return all;
+    }
+
+    @Transactional(readOnly = true)
     public ResumeResponse getById(Long id, String email) {
-        User user = getUserByEmail(email);
-        Resume resume = resumeRepository.findByIdAndUserId(id, user.getId())
-                .orElseThrow(() -> new RuntimeException("Resume not found"));
+        Resume resume = permissionService.getResumeWithViewPermission(id, email);
         return toResponse(resume);
     }
 
@@ -59,11 +82,10 @@ public class ResumeService {
 
     @Transactional
     public ResumeResponse update(Long id, ResumeRequest request, String email) {
-        User user = getUserByEmail(email);
-        Resume resume = resumeRepository.findByIdAndUserId(id, user.getId())
-                .orElseThrow(() -> new RuntimeException("Resume not found"));
+        Resume resume = permissionService.getResumeWithEditPermission(id, email);
         resume.setTitle(request.getTitle());
         resume.setData(request.getData());
+        User user = getUserByEmail(email);
         applyTemplate(resume, request.getTemplateId(), user.getId());
         resume = resumeRepository.save(resume);
         return toResponse(resume);

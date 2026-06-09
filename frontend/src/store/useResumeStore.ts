@@ -3,6 +3,7 @@ import { immer } from 'zustand/middleware/immer';
 import { v4 as uuidv4 } from 'uuid';
 import { ResumeData, PersonalInfo, WorkExperience, Education, Skill, emptyResumeData } from '@/types/resume';
 import { TemplateConfig, LayoutType, FontFamily, SectionConfig, SectionId, DEFAULT_TEMPLATE_CONFIG } from '@/types/template';
+import { OperationMessage } from '@/types/collaboration';
 
 interface ResumeListItem {
   id: number;
@@ -49,6 +50,9 @@ interface ResumeState {
   resetToEmpty: () => void;
   markClean: () => void;
   setResumeList: (list: ResumeListItem[]) => void;
+
+  applyRemoteOperation: (op: OperationMessage) => void;
+  applyFullState: (jsonData: string) => void;
 }
 
 export const useResumeStore = create<ResumeState>()(
@@ -254,6 +258,70 @@ export const useResumeStore = create<ResumeState>()(
     setResumeList: (list) =>
       set((state) => {
         state.resumeList = list;
+      }),
+
+    applyRemoteOperation: (op) =>
+      set((state) => {
+        switch (op.type) {
+          case 'UPDATE_FIELD': {
+            const section = state.data[op.section as keyof ResumeData];
+            if (section && typeof section === 'object' && !Array.isArray(section) && op.field) {
+              (section as any)[op.field] = op.value;
+            }
+            break;
+          }
+          case 'INSERT_ITEM': {
+            const arr = state.data[op.section as keyof ResumeData];
+            if (Array.isArray(arr) && op.value) {
+              arr.push(op.value as any);
+            }
+            break;
+          }
+          case 'REMOVE_ITEM': {
+            const section = op.section as keyof ResumeData;
+            const arr = state.data[section];
+            if (Array.isArray(arr) && op.itemId) {
+              (state.data as any)[section] = arr.filter((item: any) => item.id !== op.itemId);
+            }
+            break;
+          }
+          case 'UPDATE_ITEM': {
+            const arr = state.data[op.section as keyof ResumeData];
+            if (Array.isArray(arr) && op.itemId && op.field) {
+              const item = arr.find((i: any) => i.id === op.itemId);
+              if (item) {
+                (item as any)[op.field] = op.value;
+              }
+            }
+            break;
+          }
+          case 'REORDER_ITEM': {
+            const arr = state.data[op.section as keyof ResumeData];
+            if (Array.isArray(arr) && op.itemId && op.index !== undefined) {
+              const currentIndex = arr.findIndex((i: any) => i.id === op.itemId);
+              if (currentIndex >= 0) {
+                const [moved] = (arr as any[]).splice(currentIndex, 1);
+                (arr as any[]).splice(op.index, 0, moved);
+              }
+            }
+            break;
+          }
+        }
+      }),
+
+    applyFullState: (jsonData) =>
+      set((state) => {
+        try {
+          const parsed = JSON.parse(jsonData);
+          const { templateConfig, ...resumeData } = parsed;
+          state.data = resumeData as ResumeData;
+          if (templateConfig) {
+            state.templateConfig = templateConfig;
+          }
+          state.isDirty = false;
+        } catch (e) {
+          console.error('Failed to parse remote state:', e);
+        }
       }),
   }))
 );

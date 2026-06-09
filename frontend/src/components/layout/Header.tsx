@@ -1,14 +1,19 @@
 'use client';
 
-import { AppBar, Toolbar, Typography, Button, IconButton, Menu, MenuItem, TextField, Snackbar, Alert } from '@mui/material';
-import { AccountCircle, Save, Add } from '@mui/icons-material';
-import { useState } from 'react';
+import { AppBar, Toolbar, Typography, Button, IconButton, Menu, MenuItem, TextField, Snackbar, Alert, Chip } from '@mui/material';
+import { AccountCircle, Save, Add, Share, History } from '@mui/icons-material';
+import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useResumeStore } from '@/store/useResumeStore';
+import { useCollaborationStore } from '@/store/useCollaborationStore';
 import api from '@/lib/api';
 import { TemplateConfig, DEFAULT_TEMPLATE_CONFIG } from '@/types/template';
 import { PdfExportButton } from '@/components/common/PdfExportButton';
 import { PdfImportButton } from '@/components/common/PdfImportButton';
+import CollaboratorAvatars from '@/components/collaboration/CollaboratorAvatars';
+import InvitationsBadge from '@/components/collaboration/InvitationsBadge';
+import ShareDialog from '@/components/collaboration/ShareDialog';
+import VersionHistoryDrawer from '@/components/version/VersionHistoryDrawer';
 
 function parseTemplateFromApi(t: any): TemplateConfig {
   return {
@@ -22,9 +27,24 @@ function parseTemplateFromApi(t: any): TemplateConfig {
 export function Header() {
   const { user, logout } = useAuthStore();
   const { currentResumeId, templateId, title, data, templateConfig, isDirty, setTitle, setResumeData, setTemplateId, resetToEmpty, markClean, resumeList, setResumeList } = useResumeStore();
+  const { isConnected, myRole, connect, disconnect, requestSave } = useCollaborationStore();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [saving, setSaving] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({ open: false, message: '', severity: 'success' });
+
+  useEffect(() => {
+    if (currentResumeId) {
+      const token = localStorage.getItem('web-resume-token');
+      if (token) {
+        connect(currentResumeId, token);
+      }
+    }
+    return () => {
+      disconnect();
+    };
+  }, [currentResumeId]);
 
   const handleSave = async () => {
     setSaving(true);
@@ -130,6 +150,32 @@ export function Header() {
           <PdfExportButton />
           <PdfImportButton />
 
+          {currentResumeId && (
+            <>
+              <Button
+                startIcon={<Share />}
+                size="small"
+                onClick={() => setShareOpen(true)}
+              >
+                Share
+              </Button>
+              <Button
+                startIcon={<History />}
+                size="small"
+                onClick={() => setHistoryOpen(true)}
+              >
+                History
+              </Button>
+            </>
+          )}
+
+          <CollaboratorAvatars />
+          <InvitationsBadge />
+
+          {isConnected && myRole && myRole === 'VIEWER' && (
+            <Chip label="View Only" size="small" color="warning" variant="outlined" sx={{ ml: 1 }} />
+          )}
+
           {resumeList.length > 0 && (
             <Button size="small" onClick={(e) => setAnchorEl(e.currentTarget)}>
               My Resumes ({resumeList.length})
@@ -161,6 +207,13 @@ export function Header() {
           {snackbar.message}
         </Alert>
       </Snackbar>
+
+      {currentResumeId && (
+        <>
+          <ShareDialog open={shareOpen} onClose={() => setShareOpen(false)} resumeId={currentResumeId} />
+          <VersionHistoryDrawer open={historyOpen} onClose={() => setHistoryOpen(false)} resumeId={currentResumeId} />
+        </>
+      )}
     </>
   );
 }

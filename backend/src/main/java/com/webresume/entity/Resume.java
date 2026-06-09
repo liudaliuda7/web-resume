@@ -25,6 +25,9 @@ public class Resume {
     @JoinColumn(name = "template_id")
     private Template template;
 
+    @Version
+    private Long version;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
