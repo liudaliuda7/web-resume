@@ -1,18 +1,27 @@
 'use client';
 
 import { AppBar, Toolbar, Typography, Button, IconButton, Menu, MenuItem, TextField, Snackbar, Alert } from '@mui/material';
-import { AccountCircle, Save, Add, PictureAsPdf, Upload } from '@mui/icons-material';
+import { AccountCircle, Save, Add } from '@mui/icons-material';
 import { useState } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useResumeStore } from '@/store/useResumeStore';
 import api from '@/lib/api';
-import { ResumeData } from '@/types/resume';
+import { TemplateConfig, DEFAULT_TEMPLATE_CONFIG } from '@/types/template';
 import { PdfExportButton } from '@/components/common/PdfExportButton';
 import { PdfImportButton } from '@/components/common/PdfImportButton';
 
+function parseTemplateFromApi(t: any): TemplateConfig {
+  return {
+    layout: t.layout,
+    colors: JSON.parse(t.colors),
+    font: JSON.parse(t.font),
+    sections: JSON.parse(t.sections),
+  };
+}
+
 export function Header() {
   const { user, logout } = useAuthStore();
-  const { currentResumeId, title, data, isDirty, setTitle, setResumeData, resetToEmpty, markClean, resumeList, setResumeList } = useResumeStore();
+  const { currentResumeId, templateId, title, data, templateConfig, isDirty, setTitle, setResumeData, setTemplateId, resetToEmpty, markClean, resumeList, setResumeList } = useResumeStore();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [saving, setSaving] = useState(false);
   const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({ open: false, message: '', severity: 'success' });
@@ -20,12 +29,32 @@ export function Header() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      const payload = { title, data: JSON.stringify(data) };
+      // Save or update template first
+      const templatePayload = {
+        name: title + ' Template',
+        layout: templateConfig.layout,
+        colors: JSON.stringify(templateConfig.colors),
+        font: JSON.stringify(templateConfig.font),
+        sections: JSON.stringify(templateConfig.sections),
+      };
+
+      let savedTemplateId = templateId;
+      if (savedTemplateId) {
+        await api.put(`/templates/${savedTemplateId}`, templatePayload);
+      } else {
+        const tRes = await api.post('/templates', templatePayload);
+        savedTemplateId = tRes.data.id;
+        setTemplateId(savedTemplateId);
+      }
+
+      // Save resume with template reference — strip templateConfig from data
+      const { templateConfig: _tc, ...pureData } = data as any;
+      const payload = { title, data: JSON.stringify(pureData), templateId: savedTemplateId };
       if (currentResumeId) {
         await api.put(`/resumes/${currentResumeId}`, payload);
       } else {
         const res = await api.post('/resumes', payload);
-        setResumeData(data, res.data.id, title);
+        setResumeData({ ...data, templateConfig }, res.data.id, title, savedTemplateId);
       }
       markClean();
       setSnackbar({ open: true, message: 'Saved successfully', severity: 'success' });
@@ -48,8 +77,17 @@ export function Header() {
   const loadResume = async (id: number) => {
     try {
       const res = await api.get(`/resumes/${id}`);
-      const parsed: ResumeData = JSON.parse(res.data.data);
-      setResumeData(parsed, res.data.id, res.data.title);
+      const parsed = JSON.parse(res.data.data);
+      // Strip any legacy templateConfig from data JSON
+      const { templateConfig: _legacy, ...pureData } = parsed;
+      const templateFromApi = res.data.template;
+      let config: TemplateConfig | undefined;
+      let loadedTemplateId: number | null = null;
+      if (templateFromApi) {
+        config = parseTemplateFromApi(templateFromApi);
+        loadedTemplateId = templateFromApi.id;
+      }
+      setResumeData({ ...pureData, templateConfig: config }, res.data.id, res.data.title, loadedTemplateId);
     } catch {
       setSnackbar({ open: true, message: 'Failed to load resume', severity: 'error' });
     }

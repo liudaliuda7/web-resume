@@ -4,15 +4,17 @@ public class ResumeResponse {
     private Long id;
     private String title;
     private String data;
+    private TemplateResponse template;
     private String createdAt;
     private String updatedAt;
 
     public ResumeResponse() {}
 
-    public ResumeResponse(Long id, String title, String data, String createdAt, String updatedAt) {
+    public ResumeResponse(Long id, String title, String data, TemplateResponse template, String createdAt, String updatedAt) {
         this.id = id;
         this.title = title;
         this.data = data;
+        this.template = template;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -23,6 +25,8 @@ public class ResumeResponse {
     public void setTitle(String title) { this.title = title; }
     public String getData() { return data; }
     public void setData(String data) { this.data = data; }
+    public TemplateResponse getTemplate() { return template; }
+    public void setTemplate(TemplateResponse template) { this.template = template; }
     public String getCreatedAt() { return createdAt; }
     public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
     public String getUpdatedAt() { return updatedAt; }

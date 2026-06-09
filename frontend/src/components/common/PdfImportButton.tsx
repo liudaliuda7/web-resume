@@ -5,11 +5,14 @@ import { Upload, Settings } from '@mui/icons-material';
 import { useResumeStore } from '@/store/useResumeStore';
 import { useRef, useState } from 'react';
 import { ResumeData, emptyResumeData } from '@/types/resume';
+import { TemplateConfig } from '@/types/template';
 import { setAiApiKey, getAiApiKey, isAiParseAvailable } from '@/lib/pdf/aiParseResume';
 import { ImportLoadingOverlay } from './ImportLoadingOverlay';
+import api from '@/lib/api';
 
 export function PdfImportButton() {
   const setResumeData = useResumeStore((s) => s.setResumeData);
+  const setTemplateId = useResumeStore((s) => s.setTemplateId);
   const inputRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
   const [importStage, setImportStage] = useState('');
@@ -32,14 +35,30 @@ export function PdfImportButton() {
       const result = await importResumeFromPdf(file, setImportStage);
 
       switch (result.source) {
-        case 'embedded_json':
-          setResumeData(result.data as ResumeData);
+        case 'embedded_json': {
+          const importedData = result.data as ResumeData & { templateConfig?: TemplateConfig };
+          setResumeData(importedData);
+          // Create template in backend if config is present
+          if (importedData.templateConfig) {
+            try {
+              const tc = importedData.templateConfig;
+              const tRes = await api.post('/templates', {
+                name: 'Imported Template',
+                layout: tc.layout,
+                colors: JSON.stringify(tc.colors),
+                font: JSON.stringify(tc.font),
+                sections: JSON.stringify(tc.sections),
+              });
+              setTemplateId(tRes.data.id);
+            } catch {}
+          }
           setSnackbar({
             open: true,
             message: '导入成功：已从本系统导出的 PDF 恢复完整简历数据',
             severity: 'success',
           });
           break;
+        }
 
         case 'ai_parse':
           setResumeData({

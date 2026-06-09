@@ -21,6 +21,10 @@ public class Resume {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "template_id")
+    private Template template;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -46,6 +50,8 @@ public class Resume {
     public void setData(String data) { this.data = data; }
     public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }
+    public Template getTemplate() { return template; }
+    public void setTemplate(Template template) { this.template = template; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

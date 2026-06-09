@@ -33,11 +33,14 @@ export interface Skill {
   items: string[];
 }
 
+import { TemplateConfig } from './template';
+
 export interface ResumeData {
   personalInfo: PersonalInfo;
   workExperience: WorkExperience[];
   education: Education[];
   skills: Skill[];
+  templateConfig?: TemplateConfig;
 }
 
 export interface Resume {

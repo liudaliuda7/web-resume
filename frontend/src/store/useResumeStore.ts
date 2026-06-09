@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { v4 as uuidv4 } from 'uuid';
 import { ResumeData, PersonalInfo, WorkExperience, Education, Skill, emptyResumeData } from '@/types/resume';
+import { TemplateConfig, LayoutType, FontFamily, SectionConfig, SectionId, DEFAULT_TEMPLATE_CONFIG } from '@/types/template';
 
 interface ResumeListItem {
   id: number;
@@ -11,8 +12,10 @@ interface ResumeListItem {
 
 interface ResumeState {
   currentResumeId: number | null;
+  templateId: number | null;
   title: string;
   data: ResumeData;
+  templateConfig: TemplateConfig;
   isDirty: boolean;
   resumeList: ResumeListItem[];
 
@@ -32,7 +35,16 @@ interface ResumeState {
   removeSkillItem: (categoryId: string, item: string) => void;
   removeSkillCategory: (id: string) => void;
 
-  setResumeData: (data: ResumeData, id?: number, title?: string) => void;
+  setLayout: (layout: LayoutType) => void;
+  setColor: (key: keyof TemplateConfig['colors'], value: string) => void;
+  setColors: (colors: TemplateConfig['colors']) => void;
+  setFontFamily: (family: FontFamily) => void;
+  setFontSize: (key: 'headingSize' | 'bodySize', value: number) => void;
+  toggleSectionVisibility: (sectionId: SectionId) => void;
+  reorderSections: (fromIndex: number, toIndex: number) => void;
+
+  setResumeData: (data: ResumeData, id?: number, title?: string, templateId?: number | null) => void;
+  setTemplateId: (templateId: number | null) => void;
   setTitle: (title: string) => void;
   resetToEmpty: () => void;
   markClean: () => void;
@@ -42,8 +54,10 @@ interface ResumeState {
 export const useResumeStore = create<ResumeState>()(
   immer((set) => ({
     currentResumeId: null,
+    templateId: null,
     title: 'Untitled Resume',
     data: emptyResumeData,
+    templateConfig: DEFAULT_TEMPLATE_CONFIG,
     isDirty: false,
     resumeList: [],
 
@@ -153,12 +167,67 @@ export const useResumeStore = create<ResumeState>()(
         state.isDirty = true;
       }),
 
-    setResumeData: (data, id, title) =>
+    setLayout: (layout) =>
       set((state) => {
-        state.data = data;
+        state.templateConfig.layout = layout;
+        state.isDirty = true;
+      }),
+
+    setColor: (key, value) =>
+      set((state) => {
+        state.templateConfig.colors[key] = value;
+        state.isDirty = true;
+      }),
+
+    setColors: (colors) =>
+      set((state) => {
+        state.templateConfig.colors = colors;
+        state.isDirty = true;
+      }),
+
+    setFontFamily: (family) =>
+      set((state) => {
+        state.templateConfig.font.family = family;
+        state.isDirty = true;
+      }),
+
+    setFontSize: (key, value) =>
+      set((state) => {
+        state.templateConfig.font[key] = value;
+        state.isDirty = true;
+      }),
+
+    toggleSectionVisibility: (sectionId) =>
+      set((state) => {
+        const section = state.templateConfig.sections.find((s) => s.id === sectionId);
+        if (section) {
+          section.visible = !section.visible;
+          state.isDirty = true;
+        }
+      }),
+
+    reorderSections: (fromIndex, toIndex) =>
+      set((state) => {
+        const sections = state.templateConfig.sections;
+        const [moved] = sections.splice(fromIndex, 1);
+        sections.splice(toIndex, 0, moved);
+        state.isDirty = true;
+      }),
+
+    setResumeData: (data, id, title, templateId) =>
+      set((state) => {
+        const { templateConfig, ...resumeData } = data;
+        state.data = resumeData as ResumeData;
+        state.templateConfig = templateConfig || DEFAULT_TEMPLATE_CONFIG;
         if (id !== undefined) state.currentResumeId = id;
         if (title !== undefined) state.title = title;
+        if (templateId !== undefined) state.templateId = templateId ?? null;
         state.isDirty = false;
+      }),
+
+    setTemplateId: (templateId) =>
+      set((state) => {
+        state.templateId = templateId;
       }),
 
     setTitle: (title) =>
@@ -170,8 +239,10 @@ export const useResumeStore = create<ResumeState>()(
     resetToEmpty: () =>
       set((state) => {
         state.currentResumeId = null;
+        state.templateId = null;
         state.title = 'Untitled Resume';
         state.data = emptyResumeData;
+        state.templateConfig = DEFAULT_TEMPLATE_CONFIG;
         state.isDirty = false;
       }),
 
