@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { wsService } from '@/lib/websocket';
 import { operationDebouncer } from '@/lib/operationDebouncer';
+import { lamportClock } from '@/lib/lamportClock';
 import {
   OperationMessage,
   PresenceMessage,
@@ -48,6 +49,8 @@ export const useCollaborationStore = create<CollaborationState>((set, get) => ({
 
         wsService.subscribe(`/topic/resume/${resumeId}/operations`, (msg) => {
           const op = msg as OperationMessage;
+          // Advance local Lamport clock to maintain causal ordering
+          lamportClock.receive(op.lamportTimestamp);
           if (onRemoteOperation) {
             onRemoteOperation(op);
           }
@@ -71,16 +74,28 @@ export const useCollaborationStore = create<CollaborationState>((set, get) => ({
         wsService.subscribe(`/topic/resume/${resumeId}/saved`, () => {});
 
         wsService.subscribe(`/user/queue/state`, (msg) => {
-          const stateMsg = msg as { data: string; role: string };
+          const stateMsg = msg as { data: string; role: string; serverLamport?: number };
           set({ myRole: stateMsg.role as 'OWNER' | 'EDITOR' | 'VIEWER' });
+          // Sync Lamport clock with server state on join
+          if (stateMsg.serverLamport) {
+            lamportClock.sync(stateMsg.serverLamport);
+          }
           if (onStateReceived) {
             onStateReceived(stateMsg.data);
           }
         });
 
         wsService.subscribe(`/user/queue/errors`, (msg) => {
-          const err = msg as { error: string };
-          set({ connectionError: err.error });
+          const err = msg as { error?: string; type?: string; operationId?: string; serverLamport?: number };
+          if (err.type === 'OPERATION_REJECTED') {
+            // A stale write was rejected; sync clock and the local state will eventually converge
+            // via subsequent remote operations or a full state re-fetch
+            if (err.serverLamport) {
+              lamportClock.sync(err.serverLamport);
+            }
+          } else if (err.error) {
+            set({ connectionError: err.error });
+          }
         });
 
         wsService.send(`/app/resume/${resumeId}/join`, {});
@@ -103,6 +118,7 @@ export const useCollaborationStore = create<CollaborationState>((set, get) => ({
     }
     wsService.disconnect();
     operationDebouncer.clear();
+    lamportClock.reset();
     set({
       isConnected: false,
       isConnecting: false,

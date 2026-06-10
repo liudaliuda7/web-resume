@@ -47,6 +47,7 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/CollaboratorRole.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/repository/UserRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/RegisterRequest.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/CrdtState.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/ResumeVersion.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/controller/CollaborationController.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/controller/ResumeController.java

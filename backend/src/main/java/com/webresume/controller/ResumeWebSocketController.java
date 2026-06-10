@@ -62,8 +62,10 @@ public class ResumeWebSocketController {
         sessionManager.join(id, email, user.getName(), role);
 
         String state = stateCache.getState(id);
+        CrdtState crdt = operationApplicator.getCrdtState(id);
         messagingTemplate.convertAndSendToUser(email, "/queue/state",
-            Map.of("resumeId", id, "data", state, "role", role));
+            Map.of("resumeId", id, "data", state, "role", role,
+                   "serverLamport", crdt.getCurrentClock()));
     }
 
     @MessageMapping("/resume/{id}/leave")
@@ -76,6 +78,7 @@ public class ResumeWebSocketController {
 
         if (sessionManager.getActiveUsers(id).isEmpty()) {
             stateCache.evict(id);
+            operationApplicator.removeCrdtState(id);
         }
     }
 
@@ -98,12 +101,25 @@ public class ResumeWebSocketController {
 
         operation.setUserId(email);
         operation.setUserName(user.getName());
+        if (operation.getClientId() == null || operation.getClientId().isEmpty()) {
+            operation.setClientId(email);
+        }
 
         String currentData = stateCache.getCurrentData(id);
-        String newData = operationApplicator.apply(currentData, operation);
-        stateCache.updateState(id, newData);
+        OperationApplicator.ApplyResult result = operationApplicator.apply(id, currentData, operation);
 
-        messagingTemplate.convertAndSend("/topic/resume/" + id + "/operations", operation);
+        if (result.isApplied()) {
+            stateCache.updateState(id, result.getData());
+            // Broadcast to all clients including the server-assigned Lamport timestamp
+            messagingTemplate.convertAndSend("/topic/resume/" + id + "/operations", operation);
+        } else {
+            // Operation rejected (stale write). Notify only the sender so they can sync.
+            messagingTemplate.convertAndSendToUser(email, "/queue/errors",
+                Map.of("type", "OPERATION_REJECTED",
+                       "operationId", operation.getOperationId(),
+                       "reason", "Stale write: a newer update exists for this field",
+                       "serverLamport", result.getServerLamport()));
+        }
     }
 
     @MessageMapping("/resume/{id}/cursor")

@@ -12,6 +12,8 @@ public class OperationMessage {
     private long timestamp;
     private String userId;
     private String userName;
+    private long lamportTimestamp;
+    private String clientId;
 
     public String getOperationId() { return operationId; }
     public void setOperationId(String operationId) { this.operationId = operationId; }
@@ -35,4 +37,8 @@ public class OperationMessage {
     public void setUserId(String userId) { this.userId = userId; }
     public String getUserName() { return userName; }
     public void setUserName(String userName) { this.userName = userName; }
+    public long getLamportTimestamp() { return lamportTimestamp; }
+    public void setLamportTimestamp(long lamportTimestamp) { this.lamportTimestamp = lamportTimestamp; }
+    public String getClientId() { return clientId; }
+    public void setClientId(String clientId) { this.clientId = clientId; }
 }

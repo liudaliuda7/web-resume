@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
-import { OperationMessage, OperationType } from '@/types/collaboration';
+import { OperationMessage } from '@/types/collaboration';
+import { lamportClock } from './lamportClock';
 
 export function createUpdateFieldOp(section: string, field: string, value: unknown): OperationMessage {
   return {
@@ -9,6 +10,8 @@ export function createUpdateFieldOp(section: string, field: string, value: unkno
     field,
     value,
     timestamp: Date.now(),
+    lamportTimestamp: lamportClock.tick(),
+    clientId: lamportClock.clientId,
   };
 }
 
@@ -20,6 +23,8 @@ export function createInsertItemOp(section: string, value: unknown, afterItemId?
     value,
     afterItemId,
     timestamp: Date.now(),
+    lamportTimestamp: lamportClock.tick(),
+    clientId: lamportClock.clientId,
   };
 }
 
@@ -30,6 +35,8 @@ export function createRemoveItemOp(section: string, itemId: string): OperationMe
     section,
     itemId,
     timestamp: Date.now(),
+    lamportTimestamp: lamportClock.tick(),
+    clientId: lamportClock.clientId,
   };
 }
 
@@ -42,6 +49,8 @@ export function createUpdateItemOp(section: string, itemId: string, field: strin
     field,
     value,
     timestamp: Date.now(),
+    lamportTimestamp: lamportClock.tick(),
+    clientId: lamportClock.clientId,
   };
 }
 
@@ -53,5 +62,7 @@ export function createReorderItemOp(section: string, itemId: string, index: numb
     itemId,
     index,
     timestamp: Date.now(),
+    lamportTimestamp: lamportClock.tick(),
+    clientId: lamportClock.clientId,
   };
 }
