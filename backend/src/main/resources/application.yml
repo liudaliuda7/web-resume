@@ -21,3 +21,8 @@ jwt:
 
 server:
   port: 8085
+
+ai:
+  base-url: https://openrouter.ai/api/v1
+  model: deepseek/deepseek-chat
+  timeout: 60000

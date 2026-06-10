@@ -1,12 +1,12 @@
 'use client';
 
-import { Button, Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Tooltip } from '@mui/material';
+import { Button, Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogActions, TextField, Tooltip, FormControl, InputLabel, Select, MenuItem, SelectChangeEvent } from '@mui/material';
 import { Upload, Settings } from '@mui/icons-material';
 import { useResumeStore } from '@/store/useResumeStore';
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { ResumeData, emptyResumeData } from '@/types/resume';
 import { TemplateConfig } from '@/types/template';
-import { setAiApiKey, getAiApiKey, isAiParseAvailable } from '@/lib/pdf/aiParseResume';
+import { setAiConfig, getAiConfig, isAiParseAvailable, AIProvider, getDefaultConfig } from '@/lib/pdf/aiParseResume';
 import { ImportLoadingOverlay } from './ImportLoadingOverlay';
 import api from '@/lib/api';
 
@@ -17,12 +17,25 @@ export function PdfImportButton() {
   const [importing, setImporting] = useState(false);
   const [importStage, setImportStage] = useState('');
   const [apiKeyDialogOpen, setApiKeyDialogOpen] = useState(false);
-  const [apiKeyInput, setApiKeyInput] = useState(getAiApiKey() || '');
+  const [provider, setProvider] = useState<AIProvider>('openrouter');
+  const [apiKeyInput, setApiKeyInput] = useState('');
+  const [baseUrlInput, setBaseUrlInput] = useState('');
+  const [modelInput, setModelInput] = useState('');
   const [snackbar, setSnackbar] = useState<{
     open: boolean;
     message: string;
     severity: 'success' | 'warning' | 'error';
   }>({ open: false, message: '', severity: 'success' });
+
+  useEffect(() => {
+    const config = getAiConfig();
+    if (config) {
+      setProvider(config.provider);
+      setApiKeyInput(config.apiKey);
+      setBaseUrlInput(config.baseUrl);
+      setModelInput(config.model);
+    }
+  }, [apiKeyDialogOpen]);
 
   const handleImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -136,9 +149,24 @@ export function PdfImportButton() {
 
   const handleSaveApiKey = () => {
     if (apiKeyInput.trim()) {
-      setAiApiKey(apiKeyInput.trim());
+      setAiConfig({
+        provider,
+        apiKey: apiKeyInput.trim(),
+        baseUrl: baseUrlInput.trim(),
+        model: modelInput.trim(),
+      });
     }
     setApiKeyDialogOpen(false);
+  };
+
+  const handleProviderChange = (e: SelectChangeEvent<AIProvider>) => {
+    const p = e.target.value as AIProvider;
+    setProvider(p);
+    if (p !== 'custom') {
+      const defaults = getDefaultConfig(p);
+      setBaseUrlInput(defaults.baseUrl);
+      setModelInput(defaults.model);
+    }
   };
 
   return (
@@ -172,26 +200,61 @@ export function PdfImportButton() {
         <DialogTitle>配置 AI 解析</DialogTitle>
         <DialogContent>
           <p style={{ marginBottom: 12, color: '#666', fontSize: 14 }}>
-            填写 OpenRouter API Key 后，导入 PDF 时会用 AI（DeepSeek）自动提取简历信息，准确率远高于正则解析。
+            配置 AI API 后，导入 PDF 和 ATS 评分都会调用该接口。支持 OpenRouter 代理或 DeepSeek 官方 API 直连。
           </p>
+          <FormControl fullWidth size="small" sx={{ mb: 2 }}>
+            <InputLabel>接入方式</InputLabel>
+            <Select<AIProvider>
+              value={provider}
+              label="接入方式"
+              onChange={handleProviderChange}
+            >
+              <MenuItem value="openrouter">OpenRouter（代理 DeepSeek）</MenuItem>
+              <MenuItem value="deepseek">DeepSeek 官方 API（直连）</MenuItem>
+              <MenuItem value="custom">自定义（OpenAI 兼容接口）</MenuItem>
+            </Select>
+          </FormControl>
           <TextField
             autoFocus
-            label="OpenRouter API Key"
+            label="API Key"
             type="password"
             fullWidth
             variant="outlined"
             value={apiKeyInput}
             onChange={(e) => setApiKeyInput(e.target.value)}
-            placeholder="sk-or-v1-..."
+            placeholder={provider === 'openrouter' ? 'sk-or-v1-...' : provider === 'deepseek' ? 'sk-...' : 'your-api-key'}
             size="small"
+            sx={{ mb: 2 }}
+          />
+          <TextField
+            label="Base URL"
+            fullWidth
+            variant="outlined"
+            value={baseUrlInput}
+            onChange={(e) => setBaseUrlInput(e.target.value)}
+            placeholder="https://api.example.com/v1"
+            size="small"
+            sx={{ mb: 2 }}
+            disabled={provider !== 'custom'}
+          />
+          <TextField
+            label="Model"
+            fullWidth
+            variant="outlined"
+            value={modelInput}
+            onChange={(e) => setModelInput(e.target.value)}
+            placeholder="deepseek-chat"
+            size="small"
+            disabled={provider !== 'custom'}
           />
           <p style={{ marginTop: 8, color: '#999', fontSize: 12 }}>
-            Key 仅保存在浏览器本地存储中，不会上传到服务器。
-              可前往{' '}
-            <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">
-              openrouter.ai/keys
-            </a>{' '}
-            获取。
+            {provider === 'openrouter' && (
+              <>Key 仅保存在浏览器本地存储中。可前往 <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">openrouter.ai/keys</a> 获取。</>
+            )}
+            {provider === 'deepseek' && (
+              <>Key 仅保存在浏览器本地存储中。可前往 <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">platform.deepseek.com</a> 获取。</>
+            )}
+            {provider === 'custom' && <>请确保接口兼容 OpenAI /chat/completions 格式。</>}
           </p>
         </DialogContent>
         <DialogActions>

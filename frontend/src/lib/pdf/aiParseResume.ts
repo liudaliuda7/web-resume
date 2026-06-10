@@ -1,46 +1,81 @@
 /**
  * AI-powered resume text parser.
- * Uses DeepSeek via OpenRouter to extract structured resume data from raw text.
+ * Supports OpenRouter and direct DeepSeek (or any OpenAI-compatible) API.
  * Falls back gracefully if no API key is configured.
  */
 
-const AI_PARSE_MODEL = 'deepseek/deepseek-chat';
 const AI_PARSE_TIMEOUT = 30000;
 
-interface AIParseConfig {
+export type AIProvider = 'openrouter' | 'deepseek' | 'custom';
+
+export interface AIParseConfig {
+  provider: AIProvider;
   apiKey: string;
-  baseUrl?: string;
-  model?: string;
+  baseUrl: string;
+  model: string;
 }
+
+const DEFAULT_CONFIGS: Record<Exclude<AIProvider, 'custom'>, { baseUrl: string; model: string }> = {
+  openrouter: { baseUrl: 'https://openrouter.ai/api/v1', model: 'deepseek/deepseek-chat' },
+  deepseek: { baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+};
 
 function getConfig(): AIParseConfig | null {
   if (typeof window === 'undefined') return null;
+  const raw = localStorage.getItem('ai_config');
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as AIParseConfig;
+      if (parsed.apiKey) return parsed;
+    } catch {}
+  }
+  // Legacy: only apiKey stored
   const apiKey =
     (window as any).__AI_API_KEY ||
     process.env.NEXT_PUBLIC_AI_API_KEY ||
     localStorage.getItem('ai_api_key');
   if (!apiKey) return null;
   return {
+    provider: 'openrouter',
     apiKey,
-    baseUrl: 'https://openrouter.ai/api/v1',
-    model: AI_PARSE_MODEL,
+    baseUrl: DEFAULT_CONFIGS.openrouter.baseUrl,
+    model: DEFAULT_CONFIGS.openrouter.model,
   };
 }
 
 /**
- * Store the AI API key for the current session.
- * Called from the UI when the user provides their key.
+ * Store the full AI config for the current session.
+ */
+export function setAiConfig(config: AIParseConfig) {
+  localStorage.setItem('ai_config', JSON.stringify(config));
+  // Also keep legacy key for backward compatibility
+  localStorage.setItem('ai_api_key', config.apiKey);
+}
+
+export function getAiConfig(): AIParseConfig | null {
+  return getConfig();
+}
+
+/**
+ * Store the AI API key for the current session (legacy).
  */
 export function setAiApiKey(key: string) {
   localStorage.setItem('ai_api_key', key);
 }
 
 export function getAiApiKey(): string | null {
-  return localStorage.getItem('ai_api_key');
+  const config = getConfig();
+  return config?.apiKey ?? localStorage.getItem('ai_api_key');
 }
 
 export function clearAiApiKey() {
   localStorage.removeItem('ai_api_key');
+  localStorage.removeItem('ai_config');
+}
+
+export function getDefaultConfig(provider: AIProvider): { baseUrl: string; model: string } {
+  if (provider === 'custom') return { baseUrl: '', model: '' };
+  return DEFAULT_CONFIGS[provider];
 }
 
 /**

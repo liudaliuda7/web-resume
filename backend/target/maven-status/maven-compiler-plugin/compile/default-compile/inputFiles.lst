@@ -1,6 +1,7 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/CollaborationSessionManager.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/TemplateService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/InvitationStatus.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/LlmClient.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/CollaboratorRequest.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/VersionService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/CollaborationService.java
@@ -9,8 +10,11 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/Template.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/OperationApplicator.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/exception/GlobalExceptionHandler.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/AtsScoreRequest.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/config/AsyncConfig.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/controller/ResumeWebSocketController.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/VersionDetailResponse.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/AtsAnalysisService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/ResumePermissionService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/ResumeRequest.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/ws/PresenceMessage.java
@@ -26,6 +30,7 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/ws/CursorMessage.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/AuthResponse.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/WebResumeApplication.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/controller/AtsController.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/ResumeStateCache.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/config/WebSocketAuthInterceptor.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/AuthRequest.java
@@ -37,7 +42,9 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/repository/ResumeCollaboratorRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/repository/TemplateRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/ResumeResponse.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/AtsSuggestion.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/ResumeService.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/AtsDimensionScore.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/security/JwtAuthenticationFilter.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/TemplateResponse.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/config/WebSocketEventListener.java
