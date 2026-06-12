@@ -1,7 +1,5 @@
 export type LayoutType = 'classic' | 'modern' | 'sidebar';
 
-export type SectionId = 'summary' | 'workExperience' | 'education' | 'skills';
-
 export type FontFamily =
   | 'Times New Roman'
   | 'Georgia'
@@ -10,11 +8,6 @@ export type FontFamily =
   | 'Lato'
   | 'Merriweather'
   | 'Source Sans Pro';
-
-export interface SectionConfig {
-  id: SectionId;
-  visible: boolean;
-}
 
 export interface TemplateConfig {
   layout: LayoutType;
@@ -29,7 +22,6 @@ export interface TemplateConfig {
     headingSize: number;
     bodySize: number;
   };
-  sections: SectionConfig[];
 }
 
 export const DEFAULT_TEMPLATE_CONFIG: TemplateConfig = {
@@ -45,12 +37,6 @@ export const DEFAULT_TEMPLATE_CONFIG: TemplateConfig = {
     headingSize: 22,
     bodySize: 11,
   },
-  sections: [
-    { id: 'summary', visible: true },
-    { id: 'workExperience', visible: true },
-    { id: 'education', visible: true },
-    { id: 'skills', visible: true },
-  ],
 };
 
 export const PRESET_THEMES = [
@@ -75,3 +61,15 @@ export const PRESET_THEMES = [
     colors: { primary: '#6D28D9', secondary: '#4B5563', text: '#111827', background: '#FFFFFF' },
   },
 ];
+
+// Legacy types kept for migration compatibility
+export type SectionId = 'summary' | 'workExperience' | 'education' | 'skills';
+
+export interface SectionConfig {
+  id: SectionId;
+  visible: boolean;
+}
+
+export interface LegacyTemplateConfig extends TemplateConfig {
+  sections: SectionConfig[];
+}

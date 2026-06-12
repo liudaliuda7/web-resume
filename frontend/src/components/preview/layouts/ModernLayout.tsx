@@ -1,9 +1,7 @@
 import { ResumeData } from '@/types/resume';
-import { TemplateConfig, SectionId } from '@/types/template';
-import { SummarySection } from '../sections/SummarySection';
-import { ExperienceSection } from '../sections/ExperienceSection';
-import { EducationSection } from '../sections/EducationSection';
-import { SkillsSection } from '../sections/SkillsSection';
+import { TemplateConfig } from '@/types/template';
+import { HeaderBlockData } from '@/types/blocks';
+import { BlockRenderer } from '../BlockRenderer';
 
 export interface LayoutProps {
   data: ResumeData;
@@ -20,20 +18,20 @@ export function ModernLayout({ data, config }: LayoutProps) {
     '--font-body': `${config.font.bodySize}pt`,
   } as React.CSSProperties;
 
+  const headerBlock = data.blocks.find((b) => b.type === 'header');
+  const headerData = (headerBlock?.data || { fullName: '', email: '', phone: '', location: '', linkedIn: '', website: '' }) as HeaderBlockData;
+
   const contactItems = [
-    data.personalInfo.email,
-    data.personalInfo.phone,
-    data.personalInfo.location,
-    data.personalInfo.linkedIn,
-    data.personalInfo.website,
+    headerData.email,
+    headerData.phone,
+    headerData.location,
+    headerData.linkedIn,
+    headerData.website,
   ].filter(Boolean);
 
-  const sectionRenderers: Record<SectionId, () => React.ReactNode> = {
-    summary: () => <SummarySection key="summary" summary={data.personalInfo.summary} />,
-    workExperience: () => <ExperienceSection key="workExperience" items={data.workExperience} />,
-    education: () => <EducationSection key="education" items={data.education} />,
-    skills: () => <SkillsSection key="skills" items={data.skills} />,
-  };
+  const bodyBlocks = data.blocks
+    .filter((b) => b.type !== 'header' && b.visible)
+    .sort((a, b) => a.order - b.order);
 
   return (
     <div style={{
@@ -58,7 +56,7 @@ export function ModernLayout({ data, config }: LayoutProps) {
           fontFamily: 'var(--font-family)',
           letterSpacing: '0.5px',
         }}>
-          {data.personalInfo.fullName || 'Your Name'}
+          {headerData.fullName || 'Your Name'}
         </h1>
         <div style={{
           fontSize: '9.5pt',
@@ -74,9 +72,9 @@ export function ModernLayout({ data, config }: LayoutProps) {
       </div>
 
       {/* Body sections */}
-      {config.sections
-        .filter((s) => s.visible)
-        .map((s) => sectionRenderers[s.id]())}
+      {bodyBlocks.map((block) => (
+        <BlockRenderer key={block.id} block={block} />
+      ))}
     </div>
   );
 }

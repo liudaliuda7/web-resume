@@ -5,6 +5,7 @@ import { ClassicLayout } from './layouts/ClassicLayout';
 import { ModernLayout } from './layouts/ModernLayout';
 import { SidebarLayout } from './layouts/SidebarLayout';
 import { LayoutType } from '@/types/template';
+import { HeaderBlockData } from '@/types/blocks';
 
 const layoutComponents = {
   classic: ClassicLayout,
@@ -16,7 +17,9 @@ export function ResumeTemplate() {
   const data = useResumeStore((s) => s.data);
   const config = useResumeStore((s) => s.templateConfig);
 
-  const hasContent = data.personalInfo.fullName || data.workExperience.length > 0 || data.education.length > 0 || data.skills.length > 0;
+  const headerBlock = data.blocks.find((b) => b.type === 'header');
+  const headerData = headerBlock?.data as HeaderBlockData | undefined;
+  const hasContent = headerData?.fullName || data.blocks.some((b) => b.type !== 'header' && b.visible);
 
   if (!hasContent) {
     return (

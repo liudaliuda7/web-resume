@@ -1,4 +1,4 @@
-import { ResumeData, emptyResumeData, WorkExperience, Education, Skill } from '@/types/resume';
+import { ResumeDataV1, ResumeDataAny, WorkExperience, Education, Skill } from '@/types/resume';
 import { v4 as uuidv4 } from 'uuid';
 import Tesseract from 'tesseract.js';
 import { parseWithAI, isAiParseAvailable } from './aiParseResume';
@@ -7,7 +7,7 @@ const RESUME_MARKER_BEGIN = '___RESUME_DATA_BEGIN___';
 const RESUME_MARKER_END = '___RESUME_DATA_END___';
 
 export interface ImportResult {
-  data: Partial<ResumeData>;
+  data: Partial<ResumeDataV1> | ResumeDataAny;
   source: 'embedded_json' | 'ai_parse' | 'text_parse' | 'ocr_parse' | 'none';
 }
 
@@ -129,44 +129,11 @@ export async function importResumeFromPdf(
     onStage?.('正在通过 AI 解析简历信息...');
     const aiResult = await parseWithAI(sourceText);
     if (aiResult.success && aiResult.data) {
-      const data = aiResult.data;
-      const hasData = data.personalInfo?.fullName ||
-        data.workExperience?.length ||
-        data.education?.length ||
-        data.skills?.length;
-      if (hasData) {
-        console.log('[PDF Import] AI parsing succeeded');
-        // Assign IDs to work experience items
-        const workExperience = data.workExperience?.map(w => ({
-          ...w,
-          id: uuidv4(),
-          description: w.description || '',
-        }));
-        const education = data.education?.map(e => ({
-          ...e,
-          id: uuidv4(),
-          gpa: e.gpa || '',
-        }));
-        const skills = data.skills?.map(s => ({
-          ...s,
-          id: uuidv4(),
-          items: s.items || [],
-        }));
+      const hasBlocks = aiResult.data.blocks && aiResult.data.blocks.length > 0;
+      if (hasBlocks) {
+        console.log('[PDF Import] AI parsing succeeded with', aiResult.data.blocks.length, 'blocks');
         return {
-          data: {
-            personalInfo: {
-              fullName: data.personalInfo?.fullName || '',
-              email: data.personalInfo?.email || '',
-              phone: data.personalInfo?.phone || '',
-              location: data.personalInfo?.location || '',
-              linkedIn: data.personalInfo?.linkedIn || '',
-              website: data.personalInfo?.website || '',
-              summary: data.personalInfo?.summary || '',
-            },
-            workExperience,
-            education,
-            skills,
-          } as ResumeData,
+          data: aiResult.data,
           source: isOcr ? 'ocr_parse' : 'ai_parse',
         };
       }
@@ -277,7 +244,7 @@ async function extractTextWithOCR(pdf: any): Promise<string> {
  * 1. Markers are surrounded by PDF text operators like "( ... ) Tj"
  * 2. Characters in markers are spaced apart (e.g. "_ _ _ R E S U M E ...")
  */
-function tryParseEmbeddedJson(text: string): Partial<ResumeData> | null {
+function tryParseEmbeddedJson(text: string): Partial<ResumeDataV1> | ResumeDataAny | null {
   // First try exact match
   const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const exactRegex = new RegExp(
@@ -309,10 +276,11 @@ function tryParseEmbeddedJson(text: string): Partial<ResumeData> | null {
 
   try {
     const parsed = JSON.parse(jsonStr);
-    // Validate it looks like ResumeData
+    // Validate it looks like ResumeData (V1 or V2)
     if (!parsed || typeof parsed !== 'object') return null;
+    if (parsed.version === 2 && Array.isArray(parsed.blocks)) return parsed as ResumeDataAny;
     if (!parsed.personalInfo && !parsed.workExperience && !parsed.education && !parsed.skills) return null;
-    return parsed as Partial<ResumeData>;
+    return parsed as Partial<ResumeDataV1>;
   } catch (e) {
     console.log('[PDF Import] JSON parse error:', e);
     return null;
@@ -567,7 +535,7 @@ function parseWorkExperience(lines: string[]): WorkExperience[] | undefined {
   const dateRanges = findDateRanges(lines);
   if (dateRanges.length === 0) return undefined;
 
-  const entries: NonNullable<ResumeData['workExperience']> = [];
+  const entries: WorkExperience[] = [];
 
   for (const dr of dateRanges) {
     const idx = dr.lineIndex;
@@ -683,7 +651,7 @@ function parseEducation(lines: string[]): Education[] | undefined {
   const dateRanges = findDateRanges(lines);
   if (dateRanges.length === 0) return undefined;
 
-  const entries: NonNullable<ResumeData['education']> = [];
+  const entries: Education[] = [];
 
   for (const dr of dateRanges) {
     const idx = dr.lineIndex;
@@ -846,7 +814,7 @@ function parseSkills(lines: string[]): Skill[] | undefined {
  * Uses regex patterns to extract structured data (time ranges, companies, positions)
  * instead of relying on section headers.
  */
-function parseResumeText(text: string): Partial<ResumeData> {
+function parseResumeText(text: string): Partial<ResumeDataV1> {
   const emailMatch = text.match(/[\w.-]+@[\w.-]+\.\w+/);
   const phoneMatch = text.match(/(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
   const lines = splitIntoLines(text);
@@ -865,5 +833,5 @@ function parseResumeText(text: string): Partial<ResumeData> {
     workExperience: parseWorkExperience(lines),
     education: parseEducation(lines),
     skills: parseSkills(lines),
-  } as Partial<ResumeData>;
+  } as Partial<ResumeDataV1>;
 }

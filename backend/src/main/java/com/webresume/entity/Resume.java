@@ -2,6 +2,8 @@ package com.webresume.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "resumes")
@@ -24,6 +26,10 @@ public class Resume {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "template_id")
     private Template template;
+
+    @OneToMany(mappedBy = "resume", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("blockOrder ASC")
+    private List<ResumeBlock> blocks = new ArrayList<>();
 
     @Version
     private Long version;
@@ -55,6 +61,8 @@ public class Resume {
     public void setUser(User user) { this.user = user; }
     public Template getTemplate() { return template; }
     public void setTemplate(Template template) { this.template = template; }
+    public List<ResumeBlock> getBlocks() { return blocks; }
+    public void setBlocks(List<ResumeBlock> blocks) { this.blocks = blocks; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

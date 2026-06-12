@@ -7,20 +7,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.webresume.dto.ws.OperationMessage;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * CRDT-aware operation applicator.
- *
- * Uses CrdtState per resume to enforce:
- * - LWW-Register semantics for field updates (only accept if Lamport timestamp is newer)
- * - OR-Set (add-wins) semantics for array item membership (concurrent add + remove → keep)
- * - Causal ordering via Lamport timestamps
- *
- * Each operation is tagged with (lamportTimestamp, clientId) by the sender.
- * The server advances its Lamport clock on each received op and assigns a server timestamp.
- */
 @Component
 public class OperationApplicator {
 
@@ -35,10 +23,6 @@ public class OperationApplicator {
         crdtStates.remove(resumeId);
     }
 
-    /**
-     * Apply an operation with CRDT conflict resolution.
-     * Returns the new JSON state, or null if the operation was rejected (stale).
-     */
     public ApplyResult apply(Long resumeId, String jsonData, OperationMessage operation) {
         CrdtState crdt = getCrdtState(resumeId);
         long serverLamport = crdt.tick(operation.getLamportTimestamp());
@@ -56,6 +40,10 @@ public class OperationApplicator {
         }
     }
 
+    private boolean isV2Format(ObjectNode root) {
+        return root.has("blocks") && root.get("blocks").isArray();
+    }
+
     private boolean applyOperation(ObjectNode root, OperationMessage operation, CrdtState crdt) {
         return switch (operation.getType()) {
             case UPDATE_FIELD -> applyUpdateField(root, operation, crdt);
@@ -63,12 +51,36 @@ public class OperationApplicator {
             case REMOVE_ITEM -> applyRemoveItem(root, operation, crdt);
             case UPDATE_ITEM -> applyUpdateItem(root, operation, crdt);
             case REORDER_ITEM -> applyReorderItem(root, operation, crdt);
+            case INSERT_BLOCK -> applyInsertBlock(root, operation, crdt);
+            case REMOVE_BLOCK -> applyRemoveBlock(root, operation, crdt);
+            case REORDER_BLOCK -> applyReorderBlock(root, operation, crdt);
+            case UPDATE_BLOCK_META -> applyUpdateBlockMeta(root, operation, crdt);
         };
     }
 
-    /**
-     * LWW-Register: only update if this write is causally newer than the last write to this field.
-     */
+    private ObjectNode findBlockById(ObjectNode root, String blockId) {
+        if (!isV2Format(root)) return null;
+        ArrayNode blocks = (ArrayNode) root.get("blocks");
+        for (int i = 0; i < blocks.size(); i++) {
+            JsonNode block = blocks.get(i);
+            if (block.isObject() && block.has("id") && block.get("id").asText().equals(blockId)) {
+                return (ObjectNode) block;
+            }
+        }
+        return null;
+    }
+
+    private JsonNode resolveSection(ObjectNode root, String section) {
+        if (isV2Format(root)) {
+            ObjectNode block = findBlockById(root, section);
+            if (block != null && block.has("data")) {
+                return block.get("data");
+            }
+            return null;
+        }
+        return root.get(section);
+    }
+
     private boolean applyUpdateField(ObjectNode root, OperationMessage operation, CrdtState crdt) {
         String section = operation.getSection();
         String field = operation.getField();
@@ -79,7 +91,7 @@ public class OperationApplicator {
             return false;
         }
 
-        JsonNode sectionNode = root.get(section);
+        JsonNode sectionNode = resolveSection(root, section);
         if (sectionNode != null && sectionNode.isObject()) {
             ObjectNode sectionObj = (ObjectNode) sectionNode;
             if (value == null) {
@@ -92,33 +104,22 @@ public class OperationApplicator {
         return false;
     }
 
-    /**
-     * OR-Set ADD: record the add in CRDT state. Always succeeds for inserts
-     * (add-wins means even if a concurrent remove happened, the item will be re-added).
-     */
     private boolean applyInsertItem(ObjectNode root, OperationMessage operation, CrdtState crdt) {
         String section = operation.getSection();
         Object value = operation.getValue();
 
-        JsonNode sectionNode = root.get(section);
-        if (sectionNode == null || !sectionNode.isArray()) {
-            root.putArray(section);
-            sectionNode = root.get(section);
-        }
+        JsonNode dataNode = resolveSection(root, section);
+        ArrayNode array = findArrayInData(dataNode);
+        if (array == null) return false;
 
-        ArrayNode array = (ArrayNode) sectionNode;
         try {
             JsonNode newItem = objectMapper.valueToTree(value);
             String itemId = newItem.has("id") ? newItem.get("id").asText() : operation.getItemId();
 
-            // Record add in OR-Set
             if (itemId != null) {
                 crdt.recordItemAdd(section, itemId, operation.getLamportTimestamp(), operation.getClientId());
-
-                // Check if item already exists (re-add after concurrent remove scenario)
                 int existingIndex = findItemIndex(array, itemId);
                 if (existingIndex >= 0) {
-                    // Item already present, update it in place (add-wins re-materialization)
                     array.set(existingIndex, newItem);
                     return true;
                 }
@@ -141,26 +142,17 @@ public class OperationApplicator {
         }
     }
 
-    /**
-     * OR-Set REMOVE: only actually remove the item if the remove causally dominates the add.
-     * With add-wins semantics: if a concurrent add exists with timestamp >= this remove,
-     * the item stays (preventing data loss).
-     */
     private boolean applyRemoveItem(ObjectNode root, OperationMessage operation, CrdtState crdt) {
         String section = operation.getSection();
         String itemId = operation.getItemId();
 
         boolean shouldRemove = crdt.recordItemRemove(section, itemId, operation.getLamportTimestamp(), operation.getClientId());
+        if (!shouldRemove) return false;
 
-        if (!shouldRemove) {
-            // Add-wins: a concurrent add (or more recent add) keeps the item alive
-            return false;
-        }
+        JsonNode dataNode = resolveSection(root, section);
+        ArrayNode array = findArrayInData(dataNode);
+        if (array == null) return false;
 
-        JsonNode sectionNode = root.get(section);
-        if (sectionNode == null || !sectionNode.isArray()) return false;
-
-        ArrayNode array = (ArrayNode) sectionNode;
         int index = findItemIndex(array, itemId);
         if (index >= 0) {
             array.remove(index);
@@ -169,21 +161,13 @@ public class OperationApplicator {
         return false;
     }
 
-    /**
-     * LWW-Register per item field: only update if this write is newer.
-     * Also checks that the item is still present in the OR-Set (not removed).
-     */
     private boolean applyUpdateItem(ObjectNode root, OperationMessage operation, CrdtState crdt) {
         String section = operation.getSection();
         String itemId = operation.getItemId();
         String field = operation.getField();
         Object value = operation.getValue();
 
-        // Check OR-Set: if item has been removed, updating it should re-add it (add-wins)
-        // A field update implies the item should exist
         if (!crdt.isItemPresent(section, itemId)) {
-            // Item was removed, but this update implies intent to have it exist.
-            // Under add-wins semantics for updates: we treat an update as an implicit add.
             crdt.recordItemAdd(section, itemId, operation.getLamportTimestamp(), operation.getClientId());
         }
 
@@ -192,10 +176,10 @@ public class OperationApplicator {
             return false;
         }
 
-        JsonNode sectionNode = root.get(section);
-        if (sectionNode == null || !sectionNode.isArray()) return false;
+        JsonNode dataNode = resolveSection(root, section);
+        ArrayNode array = findArrayInData(dataNode);
+        if (array == null) return false;
 
-        ArrayNode array = (ArrayNode) sectionNode;
         int index = findItemIndex(array, itemId);
         if (index < 0) return false;
 
@@ -214,9 +198,6 @@ public class OperationApplicator {
         return false;
     }
 
-    /**
-     * Reorder uses LWW on the position. Only the most recent reorder of a given item wins.
-     */
     private boolean applyReorderItem(ObjectNode root, OperationMessage operation, CrdtState crdt) {
         String section = operation.getSection();
         String itemId = operation.getItemId();
@@ -224,25 +205,134 @@ public class OperationApplicator {
 
         if (targetIndex == null) return false;
 
-        // Use LWW for the "position" of this item
         String key = CrdtState.itemFieldKey(section, itemId, "__position__");
         if (!crdt.shouldAcceptFieldWrite(key, operation.getLamportTimestamp(), operation.getClientId())) {
             return false;
         }
 
-        JsonNode sectionNode = root.get(section);
-        if (sectionNode == null || !sectionNode.isArray()) return false;
+        JsonNode dataNode = resolveSection(root, section);
+        ArrayNode array = findArrayInData(dataNode);
+        if (array == null) return false;
 
-        ArrayNode array = (ArrayNode) sectionNode;
         int currentIndex = findItemIndex(array, itemId);
         if (currentIndex < 0) return false;
 
         JsonNode item = array.get(currentIndex);
         array.remove(currentIndex);
-
         int insertAt = Math.min(targetIndex, array.size());
         array.insert(insertAt, item);
         return true;
+    }
+
+    private boolean applyInsertBlock(ObjectNode root, OperationMessage operation, CrdtState crdt) {
+        if (!isV2Format(root)) return false;
+
+        ArrayNode blocks = (ArrayNode) root.get("blocks");
+        Object value = operation.getValue();
+        if (value == null) return false;
+
+        try {
+            JsonNode newBlock = objectMapper.valueToTree(value);
+            String blockId = newBlock.has("id") ? newBlock.get("id").asText() : operation.getItemId();
+
+            if (blockId != null) {
+                crdt.recordItemAdd("blocks", blockId, operation.getLamportTimestamp(), operation.getClientId());
+            }
+
+            blocks.add(newBlock);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean applyRemoveBlock(ObjectNode root, OperationMessage operation, CrdtState crdt) {
+        if (!isV2Format(root)) return false;
+
+        String blockId = operation.getItemId();
+        if (blockId == null) return false;
+
+        boolean shouldRemove = crdt.recordItemRemove("blocks", blockId, operation.getLamportTimestamp(), operation.getClientId());
+        if (!shouldRemove) return false;
+
+        ArrayNode blocks = (ArrayNode) root.get("blocks");
+        for (int i = 0; i < blocks.size(); i++) {
+            JsonNode block = blocks.get(i);
+            if (block.has("id") && block.get("id").asText().equals(blockId)) {
+                if (block.has("removable") && !block.get("removable").asBoolean()) {
+                    return false;
+                }
+                blocks.remove(i);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean applyReorderBlock(ObjectNode root, OperationMessage operation, CrdtState crdt) {
+        if (!isV2Format(root)) return false;
+
+        String blockId = operation.getItemId();
+        Integer targetOrder = operation.getIndex();
+        if (blockId == null || targetOrder == null) return false;
+
+        String key = CrdtState.itemFieldKey("blocks", blockId, "__order__");
+        if (!crdt.shouldAcceptFieldWrite(key, operation.getLamportTimestamp(), operation.getClientId())) {
+            return false;
+        }
+
+        ObjectNode block = findBlockById(root, blockId);
+        if (block != null) {
+            block.put("order", targetOrder);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean applyUpdateBlockMeta(ObjectNode root, OperationMessage operation, CrdtState crdt) {
+        if (!isV2Format(root)) return false;
+
+        String blockId = operation.getSection();
+        String field = operation.getField();
+        Object value = operation.getValue();
+
+        if (blockId == null || field == null) return false;
+
+        String key = CrdtState.fieldKey("block_meta_" + blockId, field);
+        if (!crdt.shouldAcceptFieldWrite(key, operation.getLamportTimestamp(), operation.getClientId())) {
+            return false;
+        }
+
+        ObjectNode block = findBlockById(root, blockId);
+        if (block != null) {
+            if (value == null) {
+                block.putNull(field);
+            } else if (value instanceof Boolean) {
+                block.put(field, (Boolean) value);
+            } else {
+                block.put(field, value.toString());
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private ArrayNode findArrayInData(JsonNode dataNode) {
+        if (dataNode == null) return null;
+
+        if (dataNode.isArray()) {
+            return (ArrayNode) dataNode;
+        }
+
+        if (dataNode.isObject()) {
+            for (var it = dataNode.fields(); it.hasNext(); ) {
+                var entry = it.next();
+                if (entry.getValue().isArray()) {
+                    return (ArrayNode) entry.getValue();
+                }
+            }
+        }
+        return null;
     }
 
     private int findItemIndex(ArrayNode array, String itemId) {

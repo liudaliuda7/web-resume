@@ -1,8 +1,8 @@
-import { PersonalInfo } from '@/types/resume';
+import { HeaderBlockData } from '@/types/blocks';
 import { TemplateConfig } from '@/types/template';
 
 interface Props {
-  personalInfo: PersonalInfo;
+  personalInfo: HeaderBlockData;
   config: TemplateConfig;
   variant?: 'centered' | 'left' | 'compact';
 }

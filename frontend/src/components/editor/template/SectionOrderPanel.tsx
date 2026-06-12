@@ -3,7 +3,7 @@
 import { Box, Typography, Switch } from '@mui/material';
 import { DragHandle } from '@mui/icons-material';
 import { useResumeStore } from '@/store/useResumeStore';
-import { SectionId } from '@/types/template';
+import { ResumeBlock } from '@/types/blocks';
 import {
   DndContext,
   closestCenter,
@@ -14,7 +14,6 @@ import {
   DragEndEvent,
 } from '@dnd-kit/core';
 import {
-  arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
@@ -22,15 +21,8 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
-const sectionLabels: Record<SectionId, string> = {
-  summary: 'Professional Summary',
-  workExperience: 'Work Experience',
-  education: 'Education',
-  skills: 'Skills',
-};
-
-function SortableItem({ id, visible, onToggle }: { id: SectionId; visible: boolean; onToggle: () => void }) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id });
+function SortableItem({ block, onToggle }: { block: ResumeBlock; onToggle: () => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: block.id });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -57,11 +49,11 @@ function SortableItem({ id, visible, onToggle }: { id: SectionId; visible: boole
         <DragHandle fontSize="small" />
       </Box>
       <Typography variant="body2" sx={{ flex: 1, fontSize: '0.8rem' }}>
-        {sectionLabels[id]}
+        {block.label}
       </Typography>
       <Switch
         size="small"
-        checked={visible}
+        checked={block.visible}
         onChange={onToggle}
       />
     </Box>
@@ -69,9 +61,13 @@ function SortableItem({ id, visible, onToggle }: { id: SectionId; visible: boole
 }
 
 export function SectionOrderPanel() {
-  const sections = useResumeStore((s) => s.templateConfig.sections);
-  const toggleSectionVisibility = useResumeStore((s) => s.toggleSectionVisibility);
-  const reorderSections = useResumeStore((s) => s.reorderSections);
+  const blocks = useResumeStore((s) => s.data.blocks);
+  const updateBlockMeta = useResumeStore((s) => s.updateBlockMeta);
+  const reorderBlocks = useResumeStore((s) => s.reorderBlocks);
+
+  const sortedBlocks = [...blocks]
+    .filter((b) => b.type !== 'header')
+    .sort((a, b) => a.order - b.order);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -81,9 +77,10 @@ export function SectionOrderPanel() {
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     if (over && active.id !== over.id) {
-      const oldIndex = sections.findIndex((s) => s.id === active.id);
-      const newIndex = sections.findIndex((s) => s.id === over.id);
-      reorderSections(oldIndex, newIndex);
+      const oldIndex = sortedBlocks.findIndex((b) => b.id === active.id);
+      const newIndex = sortedBlocks.findIndex((b) => b.id === over.id);
+      // +1 offset because header is always at index 0
+      reorderBlocks(oldIndex + 1, newIndex + 1);
     }
   }
 
@@ -91,13 +88,12 @@ export function SectionOrderPanel() {
     <Box>
       <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>Section Order</Typography>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-          {sections.map((section) => (
+        <SortableContext items={sortedBlocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
+          {sortedBlocks.map((block) => (
             <SortableItem
-              key={section.id}
-              id={section.id}
-              visible={section.visible}
-              onToggle={() => toggleSectionVisibility(section.id)}
+              key={block.id}
+              block={block}
+              onToggle={() => updateBlockMeta(block.id, { visible: !block.visible })}
             />
           ))}
         </SortableContext>

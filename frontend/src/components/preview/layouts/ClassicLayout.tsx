@@ -1,10 +1,8 @@
 import { ResumeData } from '@/types/resume';
-import { TemplateConfig, SectionId } from '@/types/template';
+import { TemplateConfig } from '@/types/template';
+import { HeaderBlockData } from '@/types/blocks';
 import { HeaderSection } from '../sections/HeaderSection';
-import { SummarySection } from '../sections/SummarySection';
-import { ExperienceSection } from '../sections/ExperienceSection';
-import { EducationSection } from '../sections/EducationSection';
-import { SkillsSection } from '../sections/SkillsSection';
+import { BlockRenderer } from '../BlockRenderer';
 
 export interface LayoutProps {
   data: ResumeData;
@@ -21,12 +19,10 @@ export function ClassicLayout({ data, config }: LayoutProps) {
     '--font-body': `${config.font.bodySize}pt`,
   } as React.CSSProperties;
 
-  const sectionRenderers: Record<SectionId, () => React.ReactNode> = {
-    summary: () => <SummarySection key="summary" summary={data.personalInfo.summary} />,
-    workExperience: () => <ExperienceSection key="workExperience" items={data.workExperience} />,
-    education: () => <EducationSection key="education" items={data.education} />,
-    skills: () => <SkillsSection key="skills" items={data.skills} />,
-  };
+  const headerBlock = data.blocks.find((b) => b.type === 'header');
+  const bodyBlocks = data.blocks
+    .filter((b) => b.type !== 'header' && b.visible)
+    .sort((a, b) => a.order - b.order);
 
   return (
     <div style={{
@@ -37,10 +33,12 @@ export function ClassicLayout({ data, config }: LayoutProps) {
       color: 'var(--color-text)',
       backgroundColor: 'var(--color-bg)',
     }}>
-      <HeaderSection personalInfo={data.personalInfo} config={config} variant="centered" />
-      {config.sections
-        .filter((s) => s.visible)
-        .map((s) => sectionRenderers[s.id]())}
+      {headerBlock && (
+        <HeaderSection personalInfo={headerBlock.data as HeaderBlockData} config={config} variant="centered" />
+      )}
+      {bodyBlocks.map((block) => (
+        <BlockRenderer key={block.id} block={block} />
+      ))}
     </div>
   );
 }

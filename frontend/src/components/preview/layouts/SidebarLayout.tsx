@@ -1,9 +1,7 @@
 import { ResumeData } from '@/types/resume';
-import { TemplateConfig, SectionId } from '@/types/template';
-import { SummarySection } from '../sections/SummarySection';
-import { ExperienceSection } from '../sections/ExperienceSection';
-import { EducationSection } from '../sections/EducationSection';
-import { SkillsSection } from '../sections/SkillsSection';
+import { TemplateConfig } from '@/types/template';
+import { HeaderBlockData, TagCloudBlockData } from '@/types/blocks';
+import { BlockRenderer } from '../BlockRenderer';
 
 export interface LayoutProps {
   data: ResumeData;
@@ -20,26 +18,23 @@ export function SidebarLayout({ data, config }: LayoutProps) {
     '--font-body': `${config.font.bodySize}pt`,
   } as React.CSSProperties;
 
+  const headerBlock = data.blocks.find((b) => b.type === 'header');
+  const headerData = (headerBlock?.data || { fullName: '', email: '', phone: '', location: '', linkedIn: '', website: '' }) as HeaderBlockData;
+
   const contactItems = [
-    { label: 'Email', value: data.personalInfo.email },
-    { label: 'Phone', value: data.personalInfo.phone },
-    { label: 'Location', value: data.personalInfo.location },
-    { label: 'LinkedIn', value: data.personalInfo.linkedIn },
-    { label: 'Website', value: data.personalInfo.website },
+    { label: 'Email', value: headerData.email },
+    { label: 'Phone', value: headerData.phone },
+    { label: 'Location', value: headerData.location },
+    { label: 'LinkedIn', value: headerData.linkedIn },
+    { label: 'Website', value: headerData.website },
   ].filter((item) => item.value);
 
-  const mainSections = config.sections.filter(
-    (s) => s.visible && s.id !== 'skills'
-  );
+  const visibleBlocks = data.blocks
+    .filter((b) => b.type !== 'header' && b.visible)
+    .sort((a, b) => a.order - b.order);
 
-  const showSkills = config.sections.find((s) => s.id === 'skills')?.visible && data.skills.length > 0;
-
-  const sectionRenderers: Record<SectionId, () => React.ReactNode> = {
-    summary: () => <SummarySection key="summary" summary={data.personalInfo.summary} />,
-    workExperience: () => <ExperienceSection key="workExperience" items={data.workExperience} />,
-    education: () => <EducationSection key="education" items={data.education} />,
-    skills: () => null,
-  };
+  const sidebarBlocks = visibleBlocks.filter((b) => b.type === 'tagCloud');
+  const mainBlocks = visibleBlocks.filter((b) => b.type !== 'tagCloud');
 
   return (
     <div style={{
@@ -70,7 +65,7 @@ export function SidebarLayout({ data, config }: LayoutProps) {
           fontFamily: 'var(--font-family)',
           lineHeight: '1.2',
         }}>
-          {data.personalInfo.fullName || 'Your Name'}
+          {headerData.fullName || 'Your Name'}
         </h1>
 
         {/* Contact info */}
@@ -99,33 +94,40 @@ export function SidebarLayout({ data, config }: LayoutProps) {
           </div>
         )}
 
-        {/* Skills in sidebar */}
-        {showSkills && (
-          <div>
-            <h3 style={{
-              fontSize: '10pt',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              color: 'var(--color-primary)',
-              marginBottom: '8px',
-              letterSpacing: '0.5px',
-            }}>
-              Skills
-            </h3>
-            {data.skills.map((skill) => (
-              <div key={skill.id} style={{ marginBottom: '8px' }}>
-                {skill.category && (
-                  <div style={{ fontWeight: 600, fontSize: '9pt', color: 'var(--color-text)', marginBottom: '2px' }}>
-                    {skill.category}
+        {/* Sidebar blocks (tagCloud/skills) */}
+        {sidebarBlocks.map((block) => {
+          if (block.type === 'tagCloud') {
+            const tagData = block.data as TagCloudBlockData;
+            if (tagData.categories.length === 0) return null;
+            return (
+              <div key={block.id} style={{ marginBottom: '16px' }}>
+                <h3 style={{
+                  fontSize: '10pt',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  color: 'var(--color-primary)',
+                  marginBottom: '8px',
+                  letterSpacing: '0.5px',
+                }}>
+                  {block.label}
+                </h3>
+                {tagData.categories.map((cat) => (
+                  <div key={cat.id} style={{ marginBottom: '8px' }}>
+                    {cat.category && (
+                      <div style={{ fontWeight: 600, fontSize: '9pt', color: 'var(--color-text)', marginBottom: '2px' }}>
+                        {cat.category}
+                      </div>
+                    )}
+                    <div style={{ fontSize: '9pt', color: 'var(--color-secondary)' }}>
+                      {cat.items.join(', ')}
+                    </div>
                   </div>
-                )}
-                <div style={{ fontSize: '9pt', color: 'var(--color-secondary)' }}>
-                  {skill.items.join(', ')}
-                </div>
+                ))}
               </div>
-            ))}
-          </div>
-        )}
+            );
+          }
+          return null;
+        })}
       </div>
 
       {/* Main content */}
@@ -133,7 +135,9 @@ export function SidebarLayout({ data, config }: LayoutProps) {
         flex: 1,
         padding: '15mm 15mm 15mm 16px',
       }}>
-        {mainSections.map((s) => sectionRenderers[s.id]())}
+        {mainBlocks.map((block) => (
+          <BlockRenderer key={block.id} block={block} />
+        ))}
       </div>
     </div>
   );

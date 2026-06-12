@@ -1,3 +1,9 @@
+import { ResumeBlock, HeaderBlockData, TextBlockData, TimelineBlockData, TagCloudBlockData } from './blocks';
+import { TemplateConfig } from './template';
+import { v4 as uuidv4 } from 'uuid';
+
+// --- Legacy V1 interfaces (kept for migration detection) ---
+
 export interface PersonalInfo {
   fullName: string;
   email: string;
@@ -33,15 +39,25 @@ export interface Skill {
   items: string[];
 }
 
-import { TemplateConfig } from './template';
-
-export interface ResumeData {
+export interface ResumeDataV1 {
   personalInfo: PersonalInfo;
   workExperience: WorkExperience[];
   education: Education[];
   skills: Skill[];
   templateConfig?: TemplateConfig;
 }
+
+// --- V2 block-based model ---
+
+export interface ResumeDataV2 {
+  version: 2;
+  blocks: ResumeBlock[];
+  templateConfig?: TemplateConfig;
+}
+
+export type ResumeDataAny = ResumeDataV1 | ResumeDataV2;
+
+export type ResumeData = ResumeDataV2;
 
 export interface Resume {
   id: number;
@@ -51,17 +67,62 @@ export interface Resume {
   updatedAt: string;
 }
 
+export function createDefaultBlocks(): ResumeBlock[] {
+  return [
+    {
+      id: uuidv4(),
+      type: 'header',
+      label: 'Header',
+      icon: 'Person',
+      visible: true,
+      order: 0,
+      removable: false,
+      data: { fullName: '', email: '', phone: '', location: '', linkedIn: '', website: '' } as HeaderBlockData,
+    },
+    {
+      id: uuidv4(),
+      type: 'text',
+      label: 'Professional Summary',
+      icon: 'Notes',
+      visible: true,
+      order: 1,
+      removable: true,
+      data: { content: '' } as TextBlockData,
+    },
+    {
+      id: uuidv4(),
+      type: 'timeline',
+      label: 'Work Experience',
+      icon: 'Work',
+      visible: true,
+      order: 2,
+      removable: true,
+      data: { variant: 'work', entries: [] } as TimelineBlockData,
+    },
+    {
+      id: uuidv4(),
+      type: 'timeline',
+      label: 'Education',
+      icon: 'School',
+      visible: true,
+      order: 3,
+      removable: true,
+      data: { variant: 'education', entries: [] } as TimelineBlockData,
+    },
+    {
+      id: uuidv4(),
+      type: 'tagCloud',
+      label: 'Skills',
+      icon: 'LocalOffer',
+      visible: true,
+      order: 4,
+      removable: true,
+      data: { categories: [] } as TagCloudBlockData,
+    },
+  ];
+}
+
 export const emptyResumeData: ResumeData = {
-  personalInfo: {
-    fullName: '',
-    email: '',
-    phone: '',
-    location: '',
-    linkedIn: '',
-    website: '',
-    summary: '',
-  },
-  workExperience: [],
-  education: [],
-  skills: [],
+  version: 2,
+  blocks: createDefaultBlocks(),
 };

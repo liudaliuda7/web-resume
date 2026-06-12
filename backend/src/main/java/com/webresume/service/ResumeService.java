@@ -23,16 +23,19 @@ public class ResumeService {
     private final TemplateRepository templateRepository;
     private final ResumeCollaboratorRepository collaboratorRepository;
     private final ResumePermissionService permissionService;
+    private final ResumeBlockService blockService;
 
     public ResumeService(ResumeRepository resumeRepository, UserRepository userRepository,
                          TemplateRepository templateRepository,
                          ResumeCollaboratorRepository collaboratorRepository,
-                         ResumePermissionService permissionService) {
+                         ResumePermissionService permissionService,
+                         ResumeBlockService blockService) {
         this.resumeRepository = resumeRepository;
         this.userRepository = userRepository;
         this.templateRepository = templateRepository;
         this.collaboratorRepository = collaboratorRepository;
         this.permissionService = permissionService;
+        this.blockService = blockService;
     }
 
     @Transactional(readOnly = true)
@@ -76,6 +79,7 @@ public class ResumeService {
         resume.setData(request.getData());
         resume.setUser(user);
         applyTemplate(resume, request.getTemplateId(), user.getId());
+        blockService.syncBlocksFromJson(resume, request.getData());
         resume = resumeRepository.save(resume);
         return toResponse(resume);
     }
@@ -87,6 +91,7 @@ public class ResumeService {
         resume.setData(request.getData());
         User user = getUserByEmail(email);
         applyTemplate(resume, request.getTemplateId(), user.getId());
+        blockService.syncBlocksFromJson(resume, request.getData());
         resume = resumeRepository.save(resume);
         return toResponse(resume);
     }
@@ -129,10 +134,13 @@ public class ResumeService {
                     template.getUpdatedAt().toString()
             );
         }
+
+        String responseData = blockService.assembleV2Json(resume);
+
         return new ResumeResponse(
                 resume.getId(),
                 resume.getTitle(),
-                resume.getData(),
+                responseData,
                 templateResponse,
                 resume.getCreatedAt().toString(),
                 resume.getUpdatedAt().toString()

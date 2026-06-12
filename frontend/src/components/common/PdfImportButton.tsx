@@ -4,7 +4,7 @@ import { Button, Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogActi
 import { Upload, Settings } from '@mui/icons-material';
 import { useResumeStore } from '@/store/useResumeStore';
 import { useRef, useState, useEffect } from 'react';
-import { ResumeData, emptyResumeData } from '@/types/resume';
+import { ResumeDataV1, ResumeDataAny } from '@/types/resume';
 import { TemplateConfig } from '@/types/template';
 import { setAiConfig, getAiConfig, isAiParseAvailable, AIProvider, getDefaultConfig } from '@/lib/pdf/aiParseResume';
 import { ImportLoadingOverlay } from './ImportLoadingOverlay';
@@ -49,7 +49,7 @@ export function PdfImportButton() {
 
       switch (result.source) {
         case 'embedded_json': {
-          const importedData = result.data as ResumeData & { templateConfig?: TemplateConfig };
+          const importedData = result.data as ResumeDataAny & { templateConfig?: TemplateConfig };
           setResumeData(importedData);
           // Create template in backend if config is present
           if (importedData.templateConfig) {
@@ -60,7 +60,7 @@ export function PdfImportButton() {
                 layout: tc.layout,
                 colors: JSON.stringify(tc.colors),
                 font: JSON.stringify(tc.font),
-                sections: JSON.stringify(tc.sections),
+                sections: '[]',
               });
               setTemplateId(tRes.data.id);
             } catch {}
@@ -74,14 +74,7 @@ export function PdfImportButton() {
         }
 
         case 'ai_parse':
-          setResumeData({
-            ...emptyResumeData,
-            ...result.data,
-            personalInfo: {
-              ...emptyResumeData.personalInfo,
-              ...result.data.personalInfo,
-            },
-          });
+          setResumeData(result.data as ResumeDataAny);
           setSnackbar({
             open: true,
             message: '导入成功：AI 已从 PDF 中提取简历信息，建议核对后保存',
@@ -90,15 +83,7 @@ export function PdfImportButton() {
           break;
 
         case 'text_parse': {
-          const merged: ResumeData = {
-            ...emptyResumeData,
-            ...result.data,
-            personalInfo: {
-              ...emptyResumeData.personalInfo,
-              ...result.data.personalInfo,
-            },
-          };
-          setResumeData(merged);
+          setResumeData(result.data as ResumeDataAny);
           setSnackbar({
             open: true,
             message: '导入完成：已从 PDF 文本中提取部分信息，建议核对后保存',
@@ -108,15 +93,7 @@ export function PdfImportButton() {
         }
 
         case 'ocr_parse': {
-          const merged: ResumeData = {
-            ...emptyResumeData,
-            ...result.data,
-            personalInfo: {
-              ...emptyResumeData.personalInfo,
-              ...result.data.personalInfo,
-            },
-          };
-          setResumeData(merged);
+          setResumeData(result.data as ResumeDataAny);
           setSnackbar({
             open: true,
             message: '导入完成：通过 OCR 识别了 PDF 内容，信息可能不准确，建议仔细核对',

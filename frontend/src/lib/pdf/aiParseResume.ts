@@ -1,8 +1,12 @@
 /**
  * AI-powered resume text parser.
  * Supports OpenRouter and direct DeepSeek (or any OpenAI-compatible) API.
- * Falls back gracefully if no API key is configured.
+ * Returns V2 block-structured data directly.
  */
+
+import { ResumeDataV2 } from '@/types/resume';
+import { ResumeBlock, HeaderBlockData, TextBlockData, TimelineBlockData, TimelineEntry, TagCloudBlockData, TagCloudCategory, ProjectsBlockData, ProjectEntry, CertificatesBlockData, CertificateEntry } from '@/types/blocks';
+import { v4 as uuidv4 } from 'uuid';
 
 const AI_PARSE_TIMEOUT = 30000;
 
@@ -29,7 +33,6 @@ function getConfig(): AIParseConfig | null {
       if (parsed.apiKey) return parsed;
     } catch {}
   }
-  // Legacy: only apiKey stored
   const apiKey =
     (window as any).__AI_API_KEY ||
     process.env.NEXT_PUBLIC_AI_API_KEY ||
@@ -43,12 +46,8 @@ function getConfig(): AIParseConfig | null {
   };
 }
 
-/**
- * Store the full AI config for the current session.
- */
 export function setAiConfig(config: AIParseConfig) {
   localStorage.setItem('ai_config', JSON.stringify(config));
-  // Also keep legacy key for backward compatibility
   localStorage.setItem('ai_api_key', config.apiKey);
 }
 
@@ -56,9 +55,6 @@ export function getAiConfig(): AIParseConfig | null {
   return getConfig();
 }
 
-/**
- * Store the AI API key for the current session (legacy).
- */
 export function setAiApiKey(key: string) {
   localStorage.setItem('ai_api_key', key);
 }
@@ -78,46 +74,12 @@ export function getDefaultConfig(provider: AIProvider): { baseUrl: string; model
   return DEFAULT_CONFIGS[provider];
 }
 
-/**
- * Check if AI parsing is available (API key configured).
- */
 export function isAiParseAvailable(): boolean {
   return getConfig() !== null;
 }
 
-interface AIParseResult {
-  personalInfo: {
-    fullName: string;
-    email: string;
-    phone: string;
-    location: string;
-    linkedIn: string;
-    website: string;
-    summary: string;
-  };
-  workExperience: Array<{
-    company: string;
-    position: string;
-    startDate: string;
-    endDate: string;
-    description: string;
-  }>;
-  education: Array<{
-    institution: string;
-    degree: string;
-    field: string;
-    startDate: string;
-    endDate: string;
-    gpa: string;
-  }>;
-  skills: Array<{
-    category: string;
-    items: string[];
-  }>;
-}
-
 function buildPrompt(rawText: string): string {
-  return `You are a resume parsing expert. Parse the following resume text and return a JSON object with the EXACT structure below. Extract as much detail as possible.
+  return `You are a resume parsing expert. Parse the following resume text and return a JSON object in "blocks" format. Identify each logical section and map it to the closest block type.
 
 Resume text:
 """
@@ -126,58 +88,182 @@ ${rawText.slice(0, 8000)}
 
 Return ONLY valid JSON (no markdown, no code fences) with this exact structure:
 {
-  "personalInfo": {
-    "fullName": "Full name of the candidate",
-    "email": "Email address",
-    "phone": "Phone number",
-    "location": "City, Country",
-    "linkedIn": "LinkedIn URL or profile",
-    "website": "Personal website or portfolio",
-    "summary": "Professional summary or objective"
-  },
-  "workExperience": [
+  "blocks": [
     {
-      "company": "Company name",
-      "position": "Job title",
-      "startDate": "YYYY-MM or just YYYY",
-      "endDate": "YYYY-MM or Present",
-      "description": "Brief description of responsibilities and achievements"
-    }
-  ],
-  "education": [
+      "type": "header",
+      "label": "Header",
+      "data": {
+        "fullName": "Full name",
+        "email": "email@example.com",
+        "phone": "phone number",
+        "location": "City, Country",
+        "linkedIn": "LinkedIn URL",
+        "website": "website URL"
+      }
+    },
     {
-      "institution": "School or university name",
-      "degree": "Degree type (Bachelor, Master, PhD, etc.)",
-      "field": "Field of study",
-      "startDate": "YYYY-MM or YYYY",
-      "endDate": "YYYY-MM or YYYY",
-      "gpa": "GPA if mentioned, otherwise empty string"
-    }
-  ],
-  "skills": [
+      "type": "text",
+      "label": "Professional Summary",
+      "data": { "content": "Summary or objective text" }
+    },
     {
-      "category": "Skill category (e.g. Programming Languages, Tools, Languages)",
-      "items": ["skill1", "skill2"]
+      "type": "timeline",
+      "label": "Work Experience",
+      "data": {
+        "variant": "work",
+        "entries": [
+          {
+            "title": "Job title / Position",
+            "subtitle": "Company name",
+            "startDate": "YYYY-MM",
+            "endDate": "YYYY-MM or Present",
+            "description": "Responsibilities and achievements, one per line"
+          }
+        ]
+      }
+    },
+    {
+      "type": "timeline",
+      "label": "Education",
+      "data": {
+        "variant": "education",
+        "entries": [
+          {
+            "title": "Degree in Field",
+            "subtitle": "Institution name",
+            "startDate": "YYYY-MM",
+            "endDate": "YYYY-MM",
+            "description": "",
+            "meta": "GPA if mentioned"
+          }
+        ]
+      }
+    },
+    {
+      "type": "tagCloud",
+      "label": "Skills",
+      "data": {
+        "categories": [
+          { "category": "Category name", "items": ["skill1", "skill2"] }
+        ]
+      }
+    },
+    {
+      "type": "projects",
+      "label": "Projects",
+      "data": {
+        "entries": [
+          {
+            "name": "Project name",
+            "url": "project URL if available",
+            "description": "Project description",
+            "technologies": ["tech1", "tech2"],
+            "startDate": "YYYY-MM",
+            "endDate": "YYYY-MM"
+          }
+        ]
+      }
+    },
+    {
+      "type": "certificates",
+      "label": "Certificates",
+      "data": {
+        "entries": [
+          { "name": "Certificate name", "issuer": "Issuing org", "date": "YYYY-MM", "url": "" }
+        ]
+      }
     }
   ]
 }
 
 Rules:
+- ALWAYS include a "header" block as the first block
+- Only include block types that have content in the resume. If there are no projects, omit the projects block entirely.
 - Use "Present" for current/ongoing positions
-- If a field is not found in the text, use empty string or empty array
-- Parse dates as precisely as possible (YYYY-MM preferred, fallback to YYYY)
+- If a field is not found, use empty string or empty array
+- Parse dates as YYYY-MM when possible, fallback to YYYY
 - For skills, group by category when possible
+- For work experience timeline: title = position/role, subtitle = company
+- For education timeline: title = "Degree in Field", subtitle = institution, meta = GPA
 - Do NOT fabricate or hallucinate information
-- If the text is garbled or unreadable, return empty fields rather than guessing`;
+- If the text is garbled or unreadable, return empty fields rather than guessing
+- If you detect a "Projects" or "Portfolio" section, use type "projects"
+- If you detect a "Certifications" or "Licenses" section, use type "certificates"`;
 }
 
-/**
- * Parse resume text using AI (DeepSeek via OpenRouter).
- * Returns null if AI is unavailable or the API call fails.
- */
+function assignBlockMetadata(rawBlocks: any[]): ResumeBlock[] {
+  const blocks: ResumeBlock[] = [];
+  const iconMap: Record<string, string> = {
+    header: 'Person',
+    text: 'Notes',
+    timeline: 'Timeline',
+    tagCloud: 'LocalOffer',
+    list: 'FormatListBulleted',
+    projects: 'Code',
+    certificates: 'WorkspacePremium',
+  };
+
+  rawBlocks.forEach((raw, index) => {
+    const type = raw.type || 'text';
+    const block: any = {
+      id: uuidv4(),
+      type,
+      label: raw.label || type,
+      icon: iconMap[type] || 'Notes',
+      visible: true,
+      order: index,
+      removable: type !== 'header',
+      data: assignIds(type, raw.data || {}),
+    };
+
+    if (type === 'timeline' && raw.data?.variant === 'work') {
+      block.icon = 'Work';
+    } else if (type === 'timeline' && raw.data?.variant === 'education') {
+      block.icon = 'School';
+    }
+
+    blocks.push(block as ResumeBlock);
+  });
+
+  return blocks;
+}
+
+function assignIds(type: string, data: any): any {
+  switch (type) {
+    case 'timeline': {
+      const entries = (data.entries || []).map((e: any) => ({ ...e, id: uuidv4() }));
+      return { variant: data.variant || 'generic', entries };
+    }
+    case 'tagCloud': {
+      const categories = (data.categories || []).map((c: any) => ({ ...c, id: uuidv4() }));
+      return { categories };
+    }
+    case 'list': {
+      const items = (data.items || []).map((i: any) =>
+        typeof i === 'string' ? { id: uuidv4(), text: i } : { ...i, id: uuidv4() }
+      );
+      return { items };
+    }
+    case 'projects': {
+      const entries = (data.entries || []).map((e: any) => ({
+        ...e,
+        id: uuidv4(),
+        technologies: e.technologies || [],
+      }));
+      return { entries };
+    }
+    case 'certificates': {
+      const entries = (data.entries || []).map((e: any) => ({ ...e, id: uuidv4() }));
+      return { entries };
+    }
+    default:
+      return data;
+  }
+}
+
 export async function parseWithAI(rawText: string): Promise<{
   success: boolean;
-  data?: AIParseResult;
+  data?: ResumeDataV2;
   error?: string;
 }> {
   const config = getConfig();
@@ -223,7 +309,6 @@ export async function parseWithAI(rawText: string): Promise<{
       return { success: false, error: 'AI returned empty response' };
     }
 
-    // Try to extract JSON from the response
     const jsonMatch = content.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
       return { success: false, error: 'AI response did not contain valid JSON' };
@@ -231,17 +316,20 @@ export async function parseWithAI(rawText: string): Promise<{
 
     const parsed = JSON.parse(jsonMatch[0]);
 
-    // Validate basic structure
-    if (!parsed.personalInfo && !parsed.workExperience && !parsed.education && !parsed.skills) {
-      return { success: false, error: 'AI response missing expected resume fields' };
+    if (!parsed.blocks || !Array.isArray(parsed.blocks) || parsed.blocks.length === 0) {
+      return { success: false, error: 'AI response missing blocks array' };
     }
 
-    return { success: true, data: parsed };
+    const blocks = assignBlockMetadata(parsed.blocks);
+
+    return {
+      success: true,
+      data: { version: 2, blocks },
+    };
   } catch (e: any) {
     if (e.name === 'AbortError' || e.name === 'TimeoutError') {
       return { success: false, error: 'AI 解析超时（30 秒），请检查网络连接或 API Key 是否有效' };
     }
-    // Check for CORS / network errors
     if (e instanceof TypeError && e.message === 'Failed to fetch') {
       return { success: false, error: '网络请求失败，可能是 CORS 限制。OpenRouter 需要浏览器环境，某些配置可能会阻断请求' };
     }

@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { v4 as uuidv4 } from 'uuid';
-import { ResumeData, PersonalInfo, WorkExperience, Education, Skill, emptyResumeData } from '@/types/resume';
-import { TemplateConfig, LayoutType, FontFamily, SectionConfig, SectionId, DEFAULT_TEMPLATE_CONFIG } from '@/types/template';
+import { ResumeData, ResumeDataAny, emptyResumeData, createDefaultBlocks } from '@/types/resume';
+import { TemplateConfig, LayoutType, FontFamily, DEFAULT_TEMPLATE_CONFIG } from '@/types/template';
+import { ResumeBlock, BlockType, HeaderBlockData, TextBlockData, TimelineBlockData, TimelineEntry, TagCloudBlockData, TagCloudCategory, ListBlockData, ProjectsBlockData, ProjectEntry, CertificatesBlockData, CertificateEntry, BLOCK_TYPE_DEFAULTS } from '@/types/blocks';
 import { OperationMessage } from '@/types/collaboration';
+import { migrateResumeData } from '@/lib/migration/migrateResumeData';
 
 interface ResumeListItem {
   id: number;
@@ -20,39 +22,92 @@ interface ResumeState {
   isDirty: boolean;
   resumeList: ResumeListItem[];
 
-  updatePersonalInfo: (field: keyof PersonalInfo, value: string) => void;
+  // Block CRUD
+  addBlock: (type: BlockType, afterBlockId?: string) => string;
+  removeBlock: (blockId: string) => void;
+  updateBlockMeta: (blockId: string, updates: Partial<Pick<ResumeBlock, 'label' | 'icon' | 'visible'>>) => void;
+  reorderBlocks: (fromIndex: number, toIndex: number) => void;
 
-  addWorkExperience: () => void;
-  updateWorkExperience: (id: string, field: keyof WorkExperience, value: string) => void;
-  removeWorkExperience: (id: string) => void;
+  // Block data mutations
+  updateBlockData: (blockId: string, updater: (data: any) => void) => void;
+  addBlockItem: (blockId: string) => void;
+  removeBlockItem: (blockId: string, itemId: string) => void;
+  updateBlockItem: (blockId: string, itemId: string, field: string, value: unknown) => void;
 
-  addEducation: () => void;
-  updateEducation: (id: string, field: keyof Education, value: string) => void;
-  removeEducation: (id: string) => void;
+  // Header convenience
+  updatePersonalInfo: (field: string, value: string) => void;
 
-  addSkillCategory: () => void;
-  updateSkillCategory: (id: string, category: string) => void;
-  addSkillItem: (categoryId: string, item: string) => void;
-  removeSkillItem: (categoryId: string, item: string) => void;
-  removeSkillCategory: (id: string) => void;
-
+  // Template
   setLayout: (layout: LayoutType) => void;
   setColor: (key: keyof TemplateConfig['colors'], value: string) => void;
   setColors: (colors: TemplateConfig['colors']) => void;
   setFontFamily: (family: FontFamily) => void;
   setFontSize: (key: 'headingSize' | 'bodySize', value: number) => void;
-  toggleSectionVisibility: (sectionId: SectionId) => void;
-  reorderSections: (fromIndex: number, toIndex: number) => void;
 
-  setResumeData: (data: ResumeData, id?: number, title?: string, templateId?: number | null) => void;
+  // Data loading
+  setResumeData: (data: ResumeDataAny, id?: number, title?: string, templateId?: number | null) => void;
   setTemplateId: (templateId: number | null) => void;
   setTitle: (title: string) => void;
   resetToEmpty: () => void;
   markClean: () => void;
   setResumeList: (list: ResumeListItem[]) => void;
 
+  // Collaboration
   applyRemoteOperation: (op: OperationMessage) => void;
   applyFullState: (jsonData: string) => void;
+}
+
+function createEmptyBlockData(type: BlockType): any {
+  switch (type) {
+    case 'header':
+      return { fullName: '', email: '', phone: '', location: '', linkedIn: '', website: '' };
+    case 'text':
+      return { content: '' };
+    case 'timeline':
+      return { variant: 'generic', entries: [] };
+    case 'tagCloud':
+      return { categories: [] };
+    case 'list':
+      return { items: [] };
+    case 'projects':
+      return { entries: [] };
+    case 'certificates':
+      return { entries: [] };
+  }
+}
+
+function getBlockEntries(block: ResumeBlock): any[] | null {
+  switch (block.type) {
+    case 'timeline':
+      return block.data.entries;
+    case 'tagCloud':
+      return block.data.categories;
+    case 'list':
+      return block.data.items;
+    case 'projects':
+      return block.data.entries;
+    case 'certificates':
+      return block.data.entries;
+    default:
+      return null;
+  }
+}
+
+function createEmptyItem(block: ResumeBlock): any {
+  switch (block.type) {
+    case 'timeline':
+      return { id: uuidv4(), title: '', subtitle: '', startDate: '', endDate: '', description: '' };
+    case 'tagCloud':
+      return { id: uuidv4(), category: '', items: [] };
+    case 'list':
+      return { id: uuidv4(), text: '' };
+    case 'projects':
+      return { id: uuidv4(), name: '', description: '', technologies: [] };
+    case 'certificates':
+      return { id: uuidv4(), name: '', issuer: '', date: '' };
+    default:
+      return null;
+  }
 }
 
 export const useResumeStore = create<ResumeState>()(
@@ -65,110 +120,135 @@ export const useResumeStore = create<ResumeState>()(
     isDirty: false,
     resumeList: [],
 
+    addBlock: (type, afterBlockId) => {
+      const newId = uuidv4();
+      set((state) => {
+        const blocks = state.data.blocks;
+        const defaults = BLOCK_TYPE_DEFAULTS[type];
+        const maxOrder = blocks.reduce((max, b) => Math.max(max, b.order), -1);
+
+        let insertOrder: number;
+        if (afterBlockId) {
+          const afterBlock = blocks.find((b) => b.id === afterBlockId);
+          insertOrder = afterBlock ? afterBlock.order + 1 : maxOrder + 1;
+          blocks.forEach((b) => {
+            if (b.order >= insertOrder) b.order++;
+          });
+        } else {
+          insertOrder = maxOrder + 1;
+        }
+
+        const newBlock: any = {
+          id: newId,
+          type,
+          label: defaults.label,
+          icon: defaults.icon,
+          visible: true,
+          order: insertOrder,
+          removable: true,
+          data: createEmptyBlockData(type),
+        };
+        blocks.push(newBlock);
+        state.isDirty = true;
+      });
+      return newId;
+    },
+
+    removeBlock: (blockId) =>
+      set((state) => {
+        const block = state.data.blocks.find((b) => b.id === blockId);
+        if (!block || !block.removable) return;
+        state.data.blocks = state.data.blocks.filter((b) => b.id !== blockId);
+        state.isDirty = true;
+      }),
+
+    updateBlockMeta: (blockId, updates) =>
+      set((state) => {
+        const block = state.data.blocks.find((b) => b.id === blockId);
+        if (!block) return;
+        if (updates.label !== undefined) block.label = updates.label;
+        if (updates.icon !== undefined) block.icon = updates.icon;
+        if (updates.visible !== undefined) block.visible = updates.visible;
+        state.isDirty = true;
+      }),
+
+    reorderBlocks: (fromIndex, toIndex) =>
+      set((state) => {
+        const sorted = [...state.data.blocks].sort((a, b) => a.order - b.order);
+        const [moved] = sorted.splice(fromIndex, 1);
+        sorted.splice(toIndex, 0, moved);
+        sorted.forEach((b, i) => {
+          const real = state.data.blocks.find((rb) => rb.id === b.id);
+          if (real) real.order = i;
+        });
+        state.isDirty = true;
+      }),
+
+    updateBlockData: (blockId, updater) =>
+      set((state) => {
+        const block = state.data.blocks.find((b) => b.id === blockId);
+        if (block) {
+          updater(block.data);
+          state.isDirty = true;
+        }
+      }),
+
+    addBlockItem: (blockId) =>
+      set((state) => {
+        const block = state.data.blocks.find((b) => b.id === blockId);
+        if (!block) return;
+        const entries = getBlockEntries(block as ResumeBlock);
+        if (entries) {
+          entries.push(createEmptyItem(block as ResumeBlock));
+          state.isDirty = true;
+        }
+      }),
+
+    removeBlockItem: (blockId, itemId) =>
+      set((state) => {
+        const block = state.data.blocks.find((b) => b.id === blockId);
+        if (!block) return;
+        switch (block.type) {
+          case 'timeline':
+            block.data.entries = block.data.entries.filter((e: any) => e.id !== itemId);
+            break;
+          case 'tagCloud':
+            block.data.categories = block.data.categories.filter((c: any) => c.id !== itemId);
+            break;
+          case 'list':
+            block.data.items = block.data.items.filter((i: any) => i.id !== itemId);
+            break;
+          case 'projects':
+            block.data.entries = block.data.entries.filter((e: any) => e.id !== itemId);
+            break;
+          case 'certificates':
+            block.data.entries = block.data.entries.filter((e: any) => e.id !== itemId);
+            break;
+        }
+        state.isDirty = true;
+      }),
+
+    updateBlockItem: (blockId, itemId, field, value) =>
+      set((state) => {
+        const block = state.data.blocks.find((b) => b.id === blockId);
+        if (!block) return;
+        const entries = getBlockEntries(block as ResumeBlock);
+        if (entries) {
+          const item = entries.find((e: any) => e.id === itemId);
+          if (item) {
+            (item as any)[field] = value;
+            state.isDirty = true;
+          }
+        }
+      }),
+
     updatePersonalInfo: (field, value) =>
       set((state) => {
-        state.data.personalInfo[field] = value;
-        state.isDirty = true;
-      }),
-
-    addWorkExperience: () =>
-      set((state) => {
-        state.data.workExperience.push({
-          id: uuidv4(),
-          company: '',
-          position: '',
-          startDate: '',
-          endDate: '',
-          description: '',
-        });
-        state.isDirty = true;
-      }),
-
-    updateWorkExperience: (id, field, value) =>
-      set((state) => {
-        const item = state.data.workExperience.find((w) => w.id === id);
-        if (item) {
-          (item as any)[field] = value;
+        const header = state.data.blocks.find((b) => b.type === 'header');
+        if (header) {
+          (header.data as any)[field] = value;
           state.isDirty = true;
         }
-      }),
-
-    removeWorkExperience: (id) =>
-      set((state) => {
-        state.data.workExperience = state.data.workExperience.filter((w) => w.id !== id);
-        state.isDirty = true;
-      }),
-
-    addEducation: () =>
-      set((state) => {
-        state.data.education.push({
-          id: uuidv4(),
-          institution: '',
-          degree: '',
-          field: '',
-          startDate: '',
-          endDate: '',
-          gpa: '',
-        });
-        state.isDirty = true;
-      }),
-
-    updateEducation: (id, field, value) =>
-      set((state) => {
-        const item = state.data.education.find((e) => e.id === id);
-        if (item) {
-          (item as any)[field] = value;
-          state.isDirty = true;
-        }
-      }),
-
-    removeEducation: (id) =>
-      set((state) => {
-        state.data.education = state.data.education.filter((e) => e.id !== id);
-        state.isDirty = true;
-      }),
-
-    addSkillCategory: () =>
-      set((state) => {
-        state.data.skills.push({
-          id: uuidv4(),
-          category: '',
-          items: [],
-        });
-        state.isDirty = true;
-      }),
-
-    updateSkillCategory: (id, category) =>
-      set((state) => {
-        const skill = state.data.skills.find((s) => s.id === id);
-        if (skill) {
-          skill.category = category;
-          state.isDirty = true;
-        }
-      }),
-
-    addSkillItem: (categoryId, item) =>
-      set((state) => {
-        const skill = state.data.skills.find((s) => s.id === categoryId);
-        if (skill && !skill.items.includes(item)) {
-          skill.items.push(item);
-          state.isDirty = true;
-        }
-      }),
-
-    removeSkillItem: (categoryId, item) =>
-      set((state) => {
-        const skill = state.data.skills.find((s) => s.id === categoryId);
-        if (skill) {
-          skill.items = skill.items.filter((i) => i !== item);
-          state.isDirty = true;
-        }
-      }),
-
-    removeSkillCategory: (id) =>
-      set((state) => {
-        state.data.skills = state.data.skills.filter((s) => s.id !== id);
-        state.isDirty = true;
       }),
 
     setLayout: (layout) =>
@@ -201,27 +281,11 @@ export const useResumeStore = create<ResumeState>()(
         state.isDirty = true;
       }),
 
-    toggleSectionVisibility: (sectionId) =>
+    setResumeData: (rawData, id, title, templateId) =>
       set((state) => {
-        const section = state.templateConfig.sections.find((s) => s.id === sectionId);
-        if (section) {
-          section.visible = !section.visible;
-          state.isDirty = true;
-        }
-      }),
-
-    reorderSections: (fromIndex, toIndex) =>
-      set((state) => {
-        const sections = state.templateConfig.sections;
-        const [moved] = sections.splice(fromIndex, 1);
-        sections.splice(toIndex, 0, moved);
-        state.isDirty = true;
-      }),
-
-    setResumeData: (data, id, title, templateId) =>
-      set((state) => {
-        const { templateConfig, ...resumeData } = data;
-        state.data = resumeData as ResumeData;
+        const migrated = migrateResumeData(rawData);
+        const { templateConfig, ...rest } = migrated;
+        state.data = rest as ResumeData;
         state.templateConfig = templateConfig || DEFAULT_TEMPLATE_CONFIG;
         if (id !== undefined) state.currentResumeId = id;
         if (title !== undefined) state.title = title;
@@ -245,7 +309,7 @@ export const useResumeStore = create<ResumeState>()(
         state.currentResumeId = null;
         state.templateId = null;
         state.title = 'Untitled Resume';
-        state.data = emptyResumeData;
+        state.data = { version: 2, blocks: createDefaultBlocks() };
         state.templateConfig = DEFAULT_TEMPLATE_CONFIG;
         state.isDirty = false;
       }),
@@ -262,33 +326,50 @@ export const useResumeStore = create<ResumeState>()(
 
     applyRemoteOperation: (op) =>
       set((state) => {
+        const blockId = op.section;
+        const block = state.data.blocks.find((b) => b.id === blockId);
+        if (!block) return;
+
         switch (op.type) {
           case 'UPDATE_FIELD': {
-            const section = state.data[op.section as keyof ResumeData];
-            if (section && typeof section === 'object' && !Array.isArray(section) && op.field) {
-              (section as any)[op.field] = op.value;
+            if (op.field) {
+              (block.data as any)[op.field] = op.value;
             }
             break;
           }
           case 'INSERT_ITEM': {
-            const arr = state.data[op.section as keyof ResumeData];
-            if (Array.isArray(arr) && op.value) {
-              arr.push(op.value as any);
+            const entries = getBlockEntries(block as ResumeBlock);
+            if (entries && op.value) {
+              entries.push(op.value as any);
             }
             break;
           }
           case 'REMOVE_ITEM': {
-            const section = op.section as keyof ResumeData;
-            const arr = state.data[section];
-            if (Array.isArray(arr) && op.itemId) {
-              (state.data as any)[section] = arr.filter((item: any) => item.id !== op.itemId);
+            if (op.itemId) {
+              switch (block.type) {
+                case 'timeline':
+                  block.data.entries = block.data.entries.filter((e: any) => e.id !== op.itemId);
+                  break;
+                case 'tagCloud':
+                  block.data.categories = block.data.categories.filter((c: any) => c.id !== op.itemId);
+                  break;
+                case 'list':
+                  block.data.items = block.data.items.filter((i: any) => i.id !== op.itemId);
+                  break;
+                case 'projects':
+                  block.data.entries = block.data.entries.filter((e: any) => e.id !== op.itemId);
+                  break;
+                case 'certificates':
+                  block.data.entries = block.data.entries.filter((e: any) => e.id !== op.itemId);
+                  break;
+              }
             }
             break;
           }
           case 'UPDATE_ITEM': {
-            const arr = state.data[op.section as keyof ResumeData];
-            if (Array.isArray(arr) && op.itemId && op.field) {
-              const item = arr.find((i: any) => i.id === op.itemId);
+            const entries = getBlockEntries(block as ResumeBlock);
+            if (entries && op.itemId && op.field) {
+              const item = entries.find((i: any) => i.id === op.itemId);
               if (item) {
                 (item as any)[op.field] = op.value;
               }
@@ -296,12 +377,12 @@ export const useResumeStore = create<ResumeState>()(
             break;
           }
           case 'REORDER_ITEM': {
-            const arr = state.data[op.section as keyof ResumeData];
-            if (Array.isArray(arr) && op.itemId && op.index !== undefined) {
-              const currentIndex = arr.findIndex((i: any) => i.id === op.itemId);
+            const entries = getBlockEntries(block as ResumeBlock);
+            if (entries && op.itemId && op.index !== undefined) {
+              const currentIndex = entries.findIndex((i: any) => i.id === op.itemId);
               if (currentIndex >= 0) {
-                const [moved] = (arr as any[]).splice(currentIndex, 1);
-                (arr as any[]).splice(op.index, 0, moved);
+                const [moved] = entries.splice(currentIndex, 1);
+                entries.splice(op.index, 0, moved);
               }
             }
             break;
@@ -313,8 +394,9 @@ export const useResumeStore = create<ResumeState>()(
       set((state) => {
         try {
           const parsed = JSON.parse(jsonData);
-          const { templateConfig, ...resumeData } = parsed;
-          state.data = resumeData as ResumeData;
+          const migrated = migrateResumeData(parsed);
+          const { templateConfig, ...rest } = migrated;
+          state.data = rest as ResumeData;
           if (templateConfig) {
             state.templateConfig = templateConfig;
           }

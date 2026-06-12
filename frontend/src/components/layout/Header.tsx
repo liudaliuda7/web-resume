@@ -20,7 +20,6 @@ function parseTemplateFromApi(t: any): TemplateConfig {
     layout: t.layout,
     colors: JSON.parse(t.colors),
     font: JSON.parse(t.font),
-    sections: JSON.parse(t.sections),
   };
 }
 
@@ -55,7 +54,7 @@ export function Header() {
         layout: templateConfig.layout,
         colors: JSON.stringify(templateConfig.colors),
         font: JSON.stringify(templateConfig.font),
-        sections: JSON.stringify(templateConfig.sections),
+        sections: '[]',
       };
 
       let savedTemplateId = templateId;

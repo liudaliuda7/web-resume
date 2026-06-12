@@ -33,32 +33,37 @@ export function AtsPanel() {
   const acceptSuggestion = useAtsStore((s) => s.acceptSuggestion);
   const rejectSuggestion = useAtsStore((s) => s.rejectSuggestion);
 
-  const updateWorkExperience = useResumeStore((s) => s.updateWorkExperience);
-  const removeSkillItem = useResumeStore((s) => s.removeSkillItem);
-  const addSkillItem = useResumeStore((s) => s.addSkillItem);
+  const updateBlockItem = useResumeStore((s) => s.updateBlockItem);
+  const updateBlockData = useResumeStore((s) => s.updateBlockData);
+  const blocks = useResumeStore((s) => s.data.blocks);
 
   const handleAccept = (id: string) => {
     const suggestion = suggestions.find((s) => s.id === id);
     if (!suggestion) return;
 
     if (suggestion.targetType === 'WORK_EXPERIENCE') {
-      updateWorkExperience(
-        suggestion.targetId,
-        suggestion.field as any,
-        suggestion.suggestedText
-      );
-    } else if (suggestion.targetType === 'SKILL') {
-      if (suggestion.originalText) {
-        const origItems = tryParseArray(suggestion.originalText);
-        for (const item of origItems) {
-          removeSkillItem(suggestion.targetId, item);
-        }
+      const workBlock = blocks.find((b) => b.type === 'timeline' && (b.data as any).variant === 'work');
+      if (workBlock) {
+        updateBlockItem(workBlock.id, suggestion.targetId, suggestion.field || 'description', suggestion.suggestedText);
       }
-      if (suggestion.suggestedText) {
-        const newItems = tryParseArray(suggestion.suggestedText);
-        for (const item of newItems) {
-          addSkillItem(suggestion.targetId, item);
-        }
+    } else if (suggestion.targetType === 'SKILL') {
+      const tagBlock = blocks.find((b) => b.type === 'tagCloud');
+      if (tagBlock) {
+        updateBlockData(tagBlock.id, (data: any) => {
+          const cat = data.categories?.find((c: any) => c.id === suggestion.targetId);
+          if (cat) {
+            if (suggestion.originalText) {
+              const origItems = tryParseArray(suggestion.originalText);
+              cat.items = cat.items.filter((i: string) => !origItems.includes(i));
+            }
+            if (suggestion.suggestedText) {
+              const newItems = tryParseArray(suggestion.suggestedText);
+              for (const item of newItems) {
+                if (!cat.items.includes(item)) cat.items.push(item);
+              }
+            }
+          }
+        });
       }
     }
 

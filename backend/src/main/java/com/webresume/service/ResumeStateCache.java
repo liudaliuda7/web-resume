@@ -16,10 +16,12 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ResumeStateCache {
 
     private final ResumeRepository resumeRepository;
+    private final ResumeBlockService blockService;
     private final ConcurrentHashMap<Long, CachedState> cache = new ConcurrentHashMap<>();
 
-    public ResumeStateCache(ResumeRepository resumeRepository) {
+    public ResumeStateCache(ResumeRepository resumeRepository, ResumeBlockService blockService) {
         this.resumeRepository = resumeRepository;
+        this.blockService = blockService;
     }
 
     public String getState(Long resumeId) {
@@ -29,8 +31,9 @@ public class ResumeStateCache {
         }
         Resume resume = resumeRepository.findById(resumeId)
             .orElseThrow(() -> new RuntimeException("Resume not found"));
-        cache.put(resumeId, new CachedState(resume.getData(), false, Instant.now()));
-        return resume.getData();
+        String v2Data = blockService.assembleV2Json(resume);
+        cache.put(resumeId, new CachedState(v2Data, false, Instant.now()));
+        return v2Data;
     }
 
     public void updateState(Long resumeId, String newData) {
@@ -68,6 +71,7 @@ public class ResumeStateCache {
     private void flushOne(Long resumeId, String data) {
         resumeRepository.findById(resumeId).ifPresent(resume -> {
             resume.setData(data);
+            blockService.syncBlocksFromJson(resume, data);
             resumeRepository.save(resume);
         });
     }

@@ -46,11 +46,14 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/ResumeService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/AtsDimensionScore.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/security/JwtAuthenticationFilter.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/ResumeBlock.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/TemplateResponse.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/config/WebSocketEventListener.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/config/SecurityConfig.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/repository/ResumeVersionRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/User.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/ResumeBlockService.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/repository/ResumeBlockRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/CollaboratorRole.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/repository/UserRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/RegisterRequest.java
