@@ -34,6 +34,18 @@ public class User {
     @Column(name = "recovery_key_hash")
     private String recoveryKeyHash;
 
+    @Column(name = "graph_opt_in")
+    private Boolean graphOptIn = false;
+
+    @Column(name = "public_graph_contributed")
+    private Boolean publicGraphContributed = false;
+
+    @Column(name = "anonymous_graph_id")
+    private String anonymousGraphId;
+
+    @Column(name = "last_graph_sync_at")
+    private LocalDateTime lastGraphSyncAt;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -61,6 +73,14 @@ public class User {
     public void setRecoveryKeyEncryptedMaster(String recoveryKeyEncryptedMaster) { this.recoveryKeyEncryptedMaster = recoveryKeyEncryptedMaster; }
     public String getRecoveryKeyHash() { return recoveryKeyHash; }
     public void setRecoveryKeyHash(String recoveryKeyHash) { this.recoveryKeyHash = recoveryKeyHash; }
+    public Boolean getGraphOptIn() { return graphOptIn; }
+    public void setGraphOptIn(Boolean graphOptIn) { this.graphOptIn = graphOptIn; }
+    public Boolean getPublicGraphContributed() { return publicGraphContributed; }
+    public void setPublicGraphContributed(Boolean publicGraphContributed) { this.publicGraphContributed = publicGraphContributed; }
+    public String getAnonymousGraphId() { return anonymousGraphId; }
+    public void setAnonymousGraphId(String anonymousGraphId) { this.anonymousGraphId = anonymousGraphId; }
+    public LocalDateTime getLastGraphSyncAt() { return lastGraphSyncAt; }
+    public void setLastGraphSyncAt(LocalDateTime lastGraphSyncAt) { this.lastGraphSyncAt = lastGraphSyncAt; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public List<Resume> getResumes() { return resumes; }
 }

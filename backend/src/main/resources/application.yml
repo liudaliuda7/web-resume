@@ -14,6 +14,11 @@ spring:
     show-sql: false
     open-in-view: false
     database-platform: org.hibernate.dialect.H2Dialect
+  neo4j:
+    uri: ${NEO4J_URI:bolt://localhost:7687}
+    authentication:
+      username: ${NEO4J_USERNAME:neo4j}
+      password: ${NEO4J_PASSWORD:password}
 
 jwt:
   secret: web-resume-dev-secret-key-change-in-production-256bit-minimum
@@ -26,3 +31,10 @@ ai:
   base-url: https://openrouter.ai/api/v1
   model: deepseek/deepseek-chat
   timeout: 60000
+
+graph:
+  enabled: ${GRAPH_ENABLED:true}
+  public-graph-enabled: ${GRAPH_PUBLIC_ENABLED:false}
+  sync-on-save: true
+  k-anonymity-threshold: 5
+  max-path-depth: 5
