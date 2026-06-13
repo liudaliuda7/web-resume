@@ -18,8 +18,8 @@ public class ResumeVersion {
     private Integer versionNumber;
 
     @Lob
-    @Column(columnDefinition = "CLOB", nullable = false)
-    private String data;
+    @Column(columnDefinition = "BLOB", nullable = false)
+    private byte[] data;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "saved_by", nullable = false)
@@ -41,8 +41,8 @@ public class ResumeVersion {
     public void setResume(Resume resume) { this.resume = resume; }
     public Integer getVersionNumber() { return versionNumber; }
     public void setVersionNumber(Integer versionNumber) { this.versionNumber = versionNumber; }
-    public String getData() { return data; }
-    public void setData(String data) { this.data = data; }
+    public byte[] getData() { return data; }
+    public void setData(byte[] data) { this.data = data; }
     public User getSavedBy() { return savedBy; }
     public void setSavedBy(User savedBy) { this.savedBy = savedBy; }
     public String getMessage() { return message; }

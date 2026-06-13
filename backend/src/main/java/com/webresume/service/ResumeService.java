@@ -1,7 +1,9 @@
 package com.webresume.service;
 
+import com.webresume.dto.ResumeListResponse;
 import com.webresume.dto.ResumeRequest;
 import com.webresume.dto.ResumeResponse;
+import com.webresume.dto.ResumeBatchUpdateRequest;
 import com.webresume.dto.TemplateResponse;
 import com.webresume.entity.*;
 import com.webresume.repository.ResumeCollaboratorRepository;
@@ -43,9 +45,23 @@ public class ResumeService {
         User user = getUserByEmail(email);
         List<ResumeResponse> owned = resumeRepository.findByUserIdOrderByUpdatedAtDesc(user.getId())
                 .stream()
-                .map(this::toResponse)
+                .map(r -> toResponse(r, user))
                 .collect(Collectors.toList());
         return owned;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ResumeListResponse> listByUserLite(String email) {
+        User user = getUserByEmail(email);
+        return resumeRepository.findByUserIdOrderByUpdatedAtDesc(user.getId())
+                .stream()
+                .map(r -> new ResumeListResponse(
+                        r.getId(),
+                        r.getTitle(),
+                        r.getCreatedAt().toString(),
+                        r.getUpdatedAt().toString()
+                ))
+                .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
@@ -54,7 +70,7 @@ public class ResumeService {
         List<ResumeCollaborator> collaborations = collaboratorRepository.findByUserIdAndStatus(
             user.getId(), InvitationStatus.ACCEPTED);
         return collaborations.stream()
-                .map(c -> toResponse(c.getResume()))
+                .map(c -> toResponse(c.getResume(), user))
                 .collect(Collectors.toList());
     }
 
@@ -68,7 +84,8 @@ public class ResumeService {
     @Transactional(readOnly = true)
     public ResumeResponse getById(Long id, String email) {
         Resume resume = permissionService.getResumeWithViewPermission(id, email);
-        return toResponse(resume);
+        User user = getUserByEmail(email);
+        return toResponse(resume, user);
     }
 
     @Transactional
@@ -79,9 +96,11 @@ public class ResumeService {
         resume.setData(request.getData());
         resume.setUser(user);
         applyTemplate(resume, request.getTemplateId(), user.getId());
-        blockService.syncBlocksFromJson(resume, request.getData());
+        if (!Boolean.TRUE.equals(user.getEncryptionEnabled())) {
+            blockService.syncBlocksFromJson(resume, request.getData());
+        }
         resume = resumeRepository.save(resume);
-        return toResponse(resume);
+        return toResponse(resume, user);
     }
 
     @Transactional
@@ -91,9 +110,25 @@ public class ResumeService {
         resume.setData(request.getData());
         User user = getUserByEmail(email);
         applyTemplate(resume, request.getTemplateId(), user.getId());
-        blockService.syncBlocksFromJson(resume, request.getData());
+        if (!Boolean.TRUE.equals(user.getEncryptionEnabled())) {
+            blockService.syncBlocksFromJson(resume, request.getData());
+        }
         resume = resumeRepository.save(resume);
-        return toResponse(resume);
+        return toResponse(resume, user);
+    }
+
+    @Transactional
+    public void batchUpdateData(String email, ResumeBatchUpdateRequest request) {
+        User user = getUserByEmail(email);
+        for (ResumeBatchUpdateRequest.ResumeBatchItem item : request.getItems()) {
+            Resume resume = resumeRepository.findByIdAndUserId(item.getId(), user.getId())
+                    .orElseThrow(() -> new RuntimeException("Resume not found: " + item.getId()));
+            resume.setData(item.getData());
+            if (Boolean.TRUE.equals(user.getEncryptionEnabled())) {
+                resume.getBlocks().clear();
+            }
+            resumeRepository.save(resume);
+        }
     }
 
     @Transactional
@@ -119,7 +154,7 @@ public class ResumeService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
-    private ResumeResponse toResponse(Resume resume) {
+    private ResumeResponse toResponse(Resume resume, User user) {
         TemplateResponse templateResponse = null;
         Template template = resume.getTemplate();
         if (template != null) {
@@ -135,7 +170,12 @@ public class ResumeService {
             );
         }
 
-        String responseData = blockService.assembleV2Json(resume);
+        byte[] responseData;
+        if (Boolean.TRUE.equals(user.getEncryptionEnabled())) {
+            responseData = resume.getData();
+        } else {
+            responseData = blockService.assembleV2Json(resume);
+        }
 
         return new ResumeResponse(
                 resume.getId(),

@@ -33,8 +33,8 @@ public class ResumeBlock {
     private Boolean removable = true;
 
     @Lob
-    @Column(columnDefinition = "CLOB", nullable = false)
-    private String data;
+    @Column(columnDefinition = "BLOB", nullable = false)
+    private byte[] data;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "resume_id", nullable = false)
@@ -73,8 +73,8 @@ public class ResumeBlock {
     public void setBlockOrder(Integer blockOrder) { this.blockOrder = blockOrder; }
     public Boolean getRemovable() { return removable; }
     public void setRemovable(Boolean removable) { this.removable = removable; }
-    public String getData() { return data; }
-    public void setData(String data) { this.data = data; }
+    public byte[] getData() { return data; }
+    public void setData(byte[] data) { this.data = data; }
     public Resume getResume() { return resume; }
     public void setResume(Resume resume) { this.resume = resume; }
     public LocalDateTime getCreatedAt() { return createdAt; }

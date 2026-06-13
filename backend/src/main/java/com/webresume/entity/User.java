@@ -21,6 +21,19 @@ public class User {
     @Column(nullable = false)
     private String name;
 
+    @Column(name = "encryption_enabled")
+    private Boolean encryptionEnabled = false;
+
+    @Column(name = "encryption_salt")
+    private String encryptionSalt;
+
+    @Lob
+    @Column(name = "recovery_key_encrypted_master", columnDefinition = "CLOB")
+    private String recoveryKeyEncryptedMaster;
+
+    @Column(name = "recovery_key_hash")
+    private String recoveryKeyHash;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -40,6 +53,14 @@ public class User {
     public void setPassword(String password) { this.password = password; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+    public Boolean getEncryptionEnabled() { return encryptionEnabled; }
+    public void setEncryptionEnabled(Boolean encryptionEnabled) { this.encryptionEnabled = encryptionEnabled; }
+    public String getEncryptionSalt() { return encryptionSalt; }
+    public void setEncryptionSalt(String encryptionSalt) { this.encryptionSalt = encryptionSalt; }
+    public String getRecoveryKeyEncryptedMaster() { return recoveryKeyEncryptedMaster; }
+    public void setRecoveryKeyEncryptedMaster(String recoveryKeyEncryptedMaster) { this.recoveryKeyEncryptedMaster = recoveryKeyEncryptedMaster; }
+    public String getRecoveryKeyHash() { return recoveryKeyHash; }
+    public void setRecoveryKeyHash(String recoveryKeyHash) { this.recoveryKeyHash = recoveryKeyHash; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public List<Resume> getResumes() { return resumes; }
 }

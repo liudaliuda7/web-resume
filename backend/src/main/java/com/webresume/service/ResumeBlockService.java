@@ -11,6 +11,7 @@ import com.webresume.repository.ResumeBlockRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 @Service
@@ -25,9 +26,10 @@ public class ResumeBlockService {
     }
 
     @Transactional
-    public void syncBlocksFromJson(Resume resume, String jsonData) {
+    public void syncBlocksFromJson(Resume resume, byte[] jsonData) {
         try {
-            JsonNode root = objectMapper.readTree(jsonData);
+            String jsonStr = new String(jsonData, StandardCharsets.UTF_8);
+            JsonNode root = objectMapper.readTree(jsonStr);
             ArrayNode blocksNode = extractBlocks(root);
             if (blocksNode == null) return;
 
@@ -43,7 +45,7 @@ public class ResumeBlockService {
                 entity.setVisible(blockNode.path("visible").asBoolean(true));
                 entity.setBlockOrder(blockNode.path("order").asInt(0));
                 entity.setRemovable(blockNode.path("removable").asBoolean(true));
-                entity.setData(objectMapper.writeValueAsString(blockNode.get("data")));
+                entity.setData(objectMapper.writeValueAsBytes(blockNode.get("data")));
                 entity.setResume(resume);
                 resume.getBlocks().add(entity);
             }
@@ -52,13 +54,13 @@ public class ResumeBlockService {
         }
     }
 
-    public String assembleV2Json(Resume resume) {
+    public byte[] assembleV2Json(Resume resume) {
         try {
             List<ResumeBlock> blocks = resume.getBlocks();
 
             if (blocks == null || blocks.isEmpty()) {
-                String rawData = resume.getData();
-                if (rawData != null && !rawData.isBlank()) {
+                byte[] rawData = resume.getData();
+                if (rawData != null && rawData.length > 0) {
                     return migrateV1ToV2(rawData);
                 }
                 return buildEmptyV2();
@@ -83,8 +85,8 @@ public class ResumeBlockService {
                 blocksArray.add(blockNode);
             }
 
-            return objectMapper.writeValueAsString(root);
-        } catch (JsonProcessingException e) {
+            return objectMapper.writeValueAsBytes(root);
+        } catch (Exception e) {
             throw new RuntimeException("Failed to assemble V2 JSON", e);
         }
     }
@@ -99,11 +101,12 @@ public class ResumeBlockService {
         return null;
     }
 
-    private String migrateV1ToV2(String v1Json) throws JsonProcessingException {
+    private byte[] migrateV1ToV2(byte[] v1Data) throws JsonProcessingException {
+        String v1Json = new String(v1Data, StandardCharsets.UTF_8);
         JsonNode v1 = objectMapper.readTree(v1Json);
 
         if (v1.has("version") && v1.get("version").asInt() == 2) {
-            return v1Json;
+            return v1Data;
         }
 
         ObjectNode root = objectMapper.createObjectNode();
@@ -112,7 +115,6 @@ public class ResumeBlockService {
 
         int order = 0;
 
-        // Header block
         if (v1.has("personalInfo")) {
             JsonNode pi = v1.get("personalInfo");
             ObjectNode headerBlock = objectMapper.createObjectNode();
@@ -134,7 +136,6 @@ public class ResumeBlockService {
             headerBlock.set("data", headerData);
             blocks.add(headerBlock);
 
-            // Summary as text block
             String summary = pi.path("summary").asText("");
             if (!summary.isBlank()) {
                 ObjectNode textBlock = objectMapper.createObjectNode();
@@ -152,7 +153,6 @@ public class ResumeBlockService {
             }
         }
 
-        // Work experience → timeline
         if (v1.has("workExperience") && v1.get("workExperience").isArray() && v1.get("workExperience").size() > 0) {
             ObjectNode workBlock = objectMapper.createObjectNode();
             workBlock.put("id", UUID.randomUUID().toString());
@@ -180,7 +180,6 @@ public class ResumeBlockService {
             blocks.add(workBlock);
         }
 
-        // Education → timeline
         if (v1.has("education") && v1.get("education").isArray() && v1.get("education").size() > 0) {
             ObjectNode eduBlock = objectMapper.createObjectNode();
             eduBlock.put("id", UUID.randomUUID().toString());
@@ -213,7 +212,6 @@ public class ResumeBlockService {
             blocks.add(eduBlock);
         }
 
-        // Skills → tagCloud
         if (v1.has("skills") && v1.get("skills").isArray() && v1.get("skills").size() > 0) {
             ObjectNode skillsBlock = objectMapper.createObjectNode();
             skillsBlock.put("id", UUID.randomUUID().toString());
@@ -237,17 +235,17 @@ public class ResumeBlockService {
             blocks.add(skillsBlock);
         }
 
-        return objectMapper.writeValueAsString(root);
+        return objectMapper.writeValueAsBytes(root);
     }
 
-    private String buildEmptyV2() {
+    private byte[] buildEmptyV2() {
         try {
             ObjectNode root = objectMapper.createObjectNode();
             root.put("version", 2);
             root.putArray("blocks");
-            return objectMapper.writeValueAsString(root);
+            return objectMapper.writeValueAsBytes(root);
         } catch (JsonProcessingException e) {
-            return "{\"version\":2,\"blocks\":[]}";
+            return "{\"version\":2,\"blocks\":[]}".getBytes(StandardCharsets.UTF_8);
         }
     }
 }

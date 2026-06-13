@@ -7,6 +7,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,7 +32,8 @@ public class ResumeStateCache {
         }
         Resume resume = resumeRepository.findById(resumeId)
             .orElseThrow(() -> new RuntimeException("Resume not found"));
-        String v2Data = blockService.assembleV2Json(resume);
+        byte[] v2Bytes = blockService.assembleV2Json(resume);
+        String v2Data = new String(v2Bytes, StandardCharsets.UTF_8);
         cache.put(resumeId, new CachedState(v2Data, false, Instant.now()));
         return v2Data;
     }
@@ -70,8 +72,9 @@ public class ResumeStateCache {
 
     private void flushOne(Long resumeId, String data) {
         resumeRepository.findById(resumeId).ifPresent(resume -> {
-            resume.setData(data);
-            blockService.syncBlocksFromJson(resume, data);
+            byte[] dataBytes = data.getBytes(StandardCharsets.UTF_8);
+            resume.setData(dataBytes);
+            blockService.syncBlocksFromJson(resume, dataBytes);
             resumeRepository.save(resume);
         });
     }

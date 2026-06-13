@@ -75,7 +75,14 @@ public class VersionService {
 
     @Transactional(readOnly = true)
     public VersionDiffResponse diffVersions(Long resumeId, Integer from, Integer to, String email) {
-        permissionService.getResumeWithViewPermission(resumeId, email);
+        Resume resume = permissionService.getResumeWithViewPermission(resumeId, email);
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (Boolean.TRUE.equals(user.getEncryptionEnabled())) {
+            return new VersionDiffResponse(from, to, Collections.emptyList());
+        }
 
         ResumeVersion fromVersion = versionRepository.findByResumeIdAndVersionNumber(resumeId, from)
             .orElseThrow(() -> new RuntimeException("Version " + from + " not found"));
@@ -97,14 +104,16 @@ public class VersionService {
         return createVersion(resumeId, email, "Rollback to version " + versionNumber);
     }
 
-    private List<DiffEntry> computeDiff(String fromJson, String toJson) {
+    private List<DiffEntry> computeDiff(byte[] fromData, byte[] toData) {
         List<DiffEntry> changes = new ArrayList<>();
         try {
-            JsonNode fromNode = objectMapper.readTree(fromJson);
-            JsonNode toNode = objectMapper.readTree(toJson);
+            JsonNode fromNode = objectMapper.readTree(fromData);
+            JsonNode toNode = objectMapper.readTree(toData);
             diffNodes(fromNode, toNode, "", changes);
         } catch (Exception e) {
-            changes.add(new DiffEntry("root", DiffType.MODIFIED, fromJson, toJson));
+            changes.add(new DiffEntry("root", DiffType.MODIFIED,
+                    new String(fromData, java.nio.charset.StandardCharsets.UTF_8),
+                    new String(toData, java.nio.charset.StandardCharsets.UTF_8)));
         }
         return changes;
     }

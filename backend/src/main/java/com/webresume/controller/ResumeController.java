@@ -1,7 +1,9 @@
 package com.webresume.controller;
 
+import com.webresume.dto.ResumeListResponse;
 import com.webresume.dto.ResumeRequest;
 import com.webresume.dto.ResumeResponse;
+import com.webresume.dto.ResumeBatchUpdateRequest;
 import com.webresume.service.ResumeService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -22,7 +24,13 @@ public class ResumeController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ResumeResponse>> list(Authentication authentication) {
+    public ResponseEntity<List<ResumeListResponse>> listLite(Authentication authentication) {
+        List<ResumeListResponse> resumes = resumeService.listByUserLite(authentication.getName());
+        return ResponseEntity.ok(resumes);
+    }
+
+    @GetMapping(params = "full=true")
+    public ResponseEntity<List<ResumeResponse>> listFull(Authentication authentication) {
         List<ResumeResponse> resumes = resumeService.listByUser(authentication.getName());
         return ResponseEntity.ok(resumes);
     }
@@ -43,6 +51,12 @@ public class ResumeController {
     public ResponseEntity<ResumeResponse> update(@PathVariable Long id, @Valid @RequestBody ResumeRequest request, Authentication authentication) {
         ResumeResponse resume = resumeService.update(id, request, authentication.getName());
         return ResponseEntity.ok(resume);
+    }
+
+    @PutMapping("/batch")
+    public ResponseEntity<Void> batchUpdate(@Valid @RequestBody ResumeBatchUpdateRequest request, Authentication authentication) {
+        resumeService.batchUpdateData(authentication.getName(), request);
+        return ResponseEntity.ok().build();
     }
 
     @DeleteMapping("/{id}")

@@ -1,5 +1,7 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import { keyManager } from '@/lib/crypto/keyManager';
+import { encrypt } from '@/lib/crypto/encryption';
 
 const RESUME_MARKER_BEGIN = '___RESUME_DATA_BEGIN___';
 const RESUME_MARKER_END = '___RESUME_DATA_END___';
@@ -53,7 +55,11 @@ export async function exportResumeToPdf(fileName: string, resumeData?: string): 
 
   // Embed the raw resume JSON as invisible text so it can be re-imported
   if (resumeData) {
-    const payload = RESUME_MARKER_BEGIN + resumeData + RESUME_MARKER_END;
+    let embedPayload = resumeData;
+    if (keyManager.isEncryptionEnabled() && keyManager.isReady()) {
+      embedPayload = await encrypt(resumeData, keyManager.getKey());
+    }
+    const payload = RESUME_MARKER_BEGIN + embedPayload + RESUME_MARKER_END;
     pdf.setFontSize(1);
     pdf.setTextColor(255, 255, 255);
     // Split payload into chunks to avoid line-break issues in jsPDF

@@ -13,6 +13,8 @@ export interface AuthResponse {
   token: string;
   email: string;
   name: string;
+  encryptionEnabled: boolean;
+  encryptionSalt: string | null;
 }
 
 export interface User {

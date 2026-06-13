@@ -1,13 +1,12 @@
 package com.webresume.service;
 
-import com.webresume.dto.AuthRequest;
-import com.webresume.dto.AuthResponse;
-import com.webresume.dto.RegisterRequest;
+import com.webresume.dto.*;
 import com.webresume.entity.User;
 import com.webresume.repository.UserRepository;
 import com.webresume.security.JwtTokenProvider;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
@@ -38,7 +37,7 @@ public class AuthService {
         userRepository.save(user);
 
         String token = jwtTokenProvider.generateToken(user.getEmail());
-        return new AuthResponse(token, user.getEmail(), user.getName());
+        return buildAuthResponse(token, user);
     }
 
     public AuthResponse login(AuthRequest request) {
@@ -50,15 +49,94 @@ public class AuthService {
         }
 
         String token = jwtTokenProvider.generateToken(user.getEmail());
-        return new AuthResponse(token, user.getEmail(), user.getName());
+        return buildAuthResponse(token, user);
     }
 
     public AuthResponse testLogin() {
         User user = userRepository.findByEmail(TEST_EMAIL)
-                .orElseGet(() -> createTestUser());
+                .orElseGet(this::createTestUser);
 
         String token = jwtTokenProvider.generateToken(user.getEmail());
-        return new AuthResponse(token, user.getEmail(), user.getName());
+        return buildAuthResponse(token, user);
+    }
+
+    public EncryptionStatusResponse getEncryptionStatus(String email) {
+        User user = getUserByEmail(email);
+        return new EncryptionStatusResponse(
+                Boolean.TRUE.equals(user.getEncryptionEnabled()),
+                user.getEncryptionSalt(),
+                user.getRecoveryKeyEncryptedMaster()
+        );
+    }
+
+    @Transactional
+    public void setupEncryption(String email, SetupEncryptionRequest request) {
+        User user = getUserByEmail(email);
+        user.setEncryptionEnabled(true);
+        user.setEncryptionSalt(request.getSalt());
+        user.setRecoveryKeyEncryptedMaster(request.getRecoveryKeyEncryptedMaster());
+        user.setRecoveryKeyHash(request.getRecoveryKeyHash());
+        userRepository.save(user);
+    }
+
+    @Transactional
+    public void changePassword(String email, ChangePasswordRequest request) {
+        User user = getUserByEmail(email);
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new RuntimeException("Current password is incorrect");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+
+        if (request.getNewSalt() != null) {
+            user.setEncryptionSalt(request.getNewSalt());
+        }
+        if (request.getRecoveryKeyEncryptedMaster() != null) {
+            user.setRecoveryKeyEncryptedMaster(request.getRecoveryKeyEncryptedMaster());
+        }
+        if (request.getRecoveryKeyHash() != null) {
+            user.setRecoveryKeyHash(request.getRecoveryKeyHash());
+        }
+        userRepository.save(user);
+    }
+
+    @Transactional
+    public AuthResponse recover(RecoveryRequest request) {
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (user.getRecoveryKeyHash() == null) {
+            throw new RuntimeException("Recovery not set up for this account");
+        }
+
+        if (!request.getRecoveryKey().equals(user.getRecoveryKeyHash())) {
+            throw new RuntimeException("Invalid recovery key");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.setEncryptionSalt(request.getNewSalt());
+        user.setRecoveryKeyEncryptedMaster(request.getNewRecoveryKeyEncryptedMaster());
+        user.setRecoveryKeyHash(request.getNewRecoveryKeyHash());
+        userRepository.save(user);
+
+        String token = jwtTokenProvider.generateToken(user.getEmail());
+        return buildAuthResponse(token, user);
+    }
+
+    private AuthResponse buildAuthResponse(String token, User user) {
+        return new AuthResponse(
+                token,
+                user.getEmail(),
+                user.getName(),
+                Boolean.TRUE.equals(user.getEncryptionEnabled()),
+                user.getEncryptionSalt()
+        );
+    }
+
+    private User getUserByEmail(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
     private User createTestUser() {

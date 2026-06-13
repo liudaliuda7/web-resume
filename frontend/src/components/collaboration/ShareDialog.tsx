@@ -24,8 +24,10 @@ import {
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
+import LockIcon from '@mui/icons-material/Lock';
 import api from '@/lib/api';
 import { CollaboratorInfo } from '@/types/collaboration';
+import { keyManager } from '@/lib/crypto/keyManager';
 
 interface ShareDialogProps {
   open: boolean;
@@ -39,12 +41,13 @@ export default function ShareDialog({ open, onClose, resumeId }: ShareDialogProp
   const [collaborators, setCollaborators] = useState<CollaboratorInfo[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const isEncrypted = keyManager.isEncryptionEnabled();
 
   useEffect(() => {
-    if (open && resumeId) {
+    if (open && resumeId && !isEncrypted) {
       fetchCollaborators();
     }
-  }, [open, resumeId]);
+  }, [open, resumeId, isEncrypted]);
 
   const fetchCollaborators = async () => {
     try {
@@ -100,6 +103,12 @@ export default function ShareDialog({ open, onClose, resumeId }: ShareDialogProp
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
       <DialogTitle>Share Resume</DialogTitle>
       <DialogContent>
+        {isEncrypted ? (
+          <Alert severity="info" icon={<LockIcon />} sx={{ mt: 1 }}>
+            协作功能在加密简历上不可用。零知识加密确保只有您能读取简历内容，因此无法与他人共享编辑权限。
+          </Alert>
+        ) : (
+        <>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
         <Box sx={{ display: 'flex', gap: 1, mb: 3, mt: 1 }}>
@@ -152,6 +161,8 @@ export default function ShareDialog({ open, onClose, resumeId }: ShareDialogProp
               </ListItem>
             ))}
           </List>
+        )}
+        </>
         )}
       </DialogContent>
       <DialogActions>

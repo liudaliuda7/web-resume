@@ -35,8 +35,9 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/**", "/h2-console/**", "/ws/**").permitAll()
-                .requestMatchers("/api/resumes/**", "/api/templates/**", "/api/invitations/**").authenticated()
+                .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/test-login", "/api/auth/recover").permitAll()
+                .requestMatchers("/h2-console/**", "/ws/**").permitAll()
+                .requestMatchers("/api/**").authenticated()
                 .anyRequest().authenticated()
             )
             .headers(headers -> headers.frameOptions(frame -> frame.disable()))

@@ -16,8 +16,8 @@ public class Resume {
     private String title;
 
     @Lob
-    @Column(columnDefinition = "CLOB")
-    private String data;
+    @Column(columnDefinition = "BLOB")
+    private byte[] data;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
@@ -55,8 +55,8 @@ public class Resume {
     public void setId(Long id) { this.id = id; }
     public String getTitle() { return title; }
     public void setTitle(String title) { this.title = title; }
-    public String getData() { return data; }
-    public void setData(String data) { this.data = data; }
+    public byte[] getData() { return data; }
+    public void setData(byte[] data) { this.data = data; }
     public User getUser() { return user; }
     public void setUser(User user) { this.user = user; }
     public Template getTemplate() { return template; }

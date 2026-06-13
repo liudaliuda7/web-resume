@@ -7,6 +7,7 @@ import Link from 'next/link';
 import api from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import { AuthResponse } from '@/types/auth';
+import { keyManager } from '@/lib/crypto/keyManager';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -15,7 +16,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [testLoading, setTestLoading] = useState(false);
   const router = useRouter();
-  const { isAuthenticated, isLoading, login } = useAuth();
+  const { isAuthenticated, isLoading, login, markEncryptionReady } = useAuth();
 
   useEffect(() => {
     if (!isLoading && isAuthenticated) {
@@ -29,7 +30,23 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const res = await api.post<AuthResponse>('/auth/login', { email, password });
-      login(res.data.token, { email: res.data.email, name: res.data.name });
+      const { token, encryptionEnabled, encryptionSalt } = res.data;
+
+      if (encryptionEnabled && encryptionSalt) {
+        await keyManager.initialize(password, encryptionSalt);
+      }
+
+      login(
+        token,
+        { email: res.data.email, name: res.data.name },
+        { enabled: encryptionEnabled, salt: encryptionSalt }
+      );
+
+      if (encryptionEnabled) {
+        markEncryptionReady();
+      }
+
+      router.replace('/editor');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Login failed');
     } finally {
@@ -42,7 +59,12 @@ export default function LoginPage() {
     setTestLoading(true);
     try {
       const res = await api.post<AuthResponse>('/auth/test-login');
-      login(res.data.token, { email: res.data.email, name: res.data.name });
+      login(
+        res.data.token,
+        { email: res.data.email, name: res.data.name },
+        { enabled: res.data.encryptionEnabled, salt: res.data.encryptionSalt }
+      );
+      router.replace('/editor');
     } catch (err: any) {
       setError(err.response?.data?.message || 'Test login failed');
     } finally {

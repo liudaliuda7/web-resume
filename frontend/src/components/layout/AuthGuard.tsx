@@ -7,15 +7,17 @@ import { CircularProgress, Box } from '@mui/material';
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, needsUnlock } = useAuth();
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       router.replace('/login');
+    } else if (!isLoading && needsUnlock) {
+      router.replace('/unlock');
     }
-  }, [isLoading, isAuthenticated, router]);
+  }, [isLoading, isAuthenticated, needsUnlock, router]);
 
-  if (isLoading || !isAuthenticated) {
+  if (isLoading || !isAuthenticated || needsUnlock) {
     return (
       <Box className="min-h-screen flex items-center justify-center">
         <CircularProgress />

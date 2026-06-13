@@ -14,6 +14,9 @@ import CollaboratorAvatars from '@/components/collaboration/CollaboratorAvatars'
 import InvitationsBadge from '@/components/collaboration/InvitationsBadge';
 import ShareDialog from '@/components/collaboration/ShareDialog';
 import VersionHistoryDrawer from '@/components/version/VersionHistoryDrawer';
+import { keyManager } from '@/lib/crypto/keyManager';
+import { encrypt, decrypt, isEncrypted } from '@/lib/crypto/encryption';
+import { encodeToBase64, decodeFromBase64 } from '@/lib/base64';
 
 function parseTemplateFromApi(t: any): TemplateConfig {
   return {
@@ -68,7 +71,11 @@ export function Header() {
 
       // Save resume with template reference — strip templateConfig from data
       const { templateConfig: _tc, ...pureData } = data as any;
-      const payload = { title, data: JSON.stringify(pureData), templateId: savedTemplateId };
+      const dataJson = JSON.stringify(pureData);
+      const dataStr = keyManager.isEncryptionEnabled() && keyManager.isReady()
+        ? await encrypt(dataJson, keyManager.getKey())
+        : dataJson;
+      const payload = { title, data: encodeToBase64(dataStr), templateId: savedTemplateId };
       if (currentResumeId) {
         await api.put(`/resumes/${currentResumeId}`, payload);
       } else {
@@ -96,7 +103,13 @@ export function Header() {
   const loadResume = async (id: number) => {
     try {
       const res = await api.get(`/resumes/${id}`);
-      const parsed = JSON.parse(res.data.data);
+      let rawData = decodeFromBase64(res.data.data);
+
+      if (isEncrypted(rawData) && keyManager.isReady()) {
+        rawData = await decrypt(rawData, keyManager.getKey());
+      }
+
+      const parsed = JSON.parse(rawData);
       // Strip any legacy templateConfig from data JSON
       const { templateConfig: _legacy, ...pureData } = parsed;
       const templateFromApi = res.data.template;

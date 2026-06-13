@@ -2,6 +2,8 @@ import { ResumeDataV1, ResumeDataAny, WorkExperience, Education, Skill } from '@
 import { v4 as uuidv4 } from 'uuid';
 import Tesseract from 'tesseract.js';
 import { parseWithAI, isAiParseAvailable } from './aiParseResume';
+import { keyManager } from '@/lib/crypto/keyManager';
+import { decrypt, isEncrypted } from '@/lib/crypto/encryption';
 
 const RESUME_MARKER_BEGIN = '___RESUME_DATA_BEGIN___';
 const RESUME_MARKER_END = '___RESUME_DATA_END___';
@@ -53,7 +55,7 @@ export async function importResumeFromPdf(
       const value = info[field];
       if (typeof value === 'string' && value.includes(RESUME_MARKER_BEGIN)) {
         console.log('[PDF Import] Found marker in metadata field:', field);
-        const jsonResult = tryParseEmbeddedJson(value);
+        const jsonResult = await tryParseEmbeddedJson(value);
         if (jsonResult) {
           return { data: jsonResult, source: 'embedded_json' };
         }
@@ -103,7 +105,7 @@ export async function importResumeFromPdf(
 
   // Step 1: Check for embedded JSON in extracted text (legacy PDFs)
   onStage?.('正在解析 PDF 数据...');
-  const jsonResult = tryParseEmbeddedJson(fullText);
+  const jsonResult = await tryParseEmbeddedJson(fullText);
   if (jsonResult) {
     return { data: jsonResult, source: 'embedded_json' };
   }
@@ -243,8 +245,9 @@ async function extractTextWithOCR(pdf: any): Promise<string> {
  * Handles cases where:
  * 1. Markers are surrounded by PDF text operators like "( ... ) Tj"
  * 2. Characters in markers are spaced apart (e.g. "_ _ _ R E S U M E ...")
+ * 3. Data is encrypted with ENC:1: prefix
  */
-function tryParseEmbeddedJson(text: string): Partial<ResumeDataV1> | ResumeDataAny | null {
+async function tryParseEmbeddedJson(text: string): Promise<Partial<ResumeDataV1> | ResumeDataAny | null> {
   // First try exact match
   const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const exactRegex = new RegExp(
@@ -269,6 +272,26 @@ function tryParseEmbeddedJson(text: string): Partial<ResumeDataV1> | ResumeDataA
 
   let jsonStr = match[1].trim();
   if (!jsonStr) return null;
+
+  // Check if the embedded data is encrypted
+  if (isEncrypted(jsonStr) || isEncrypted(jsonStr.replace(/\s+/g, ''))) {
+    const cleanEncrypted = jsonStr.replace(/\s+/g, '');
+    if (!keyManager.isReady()) {
+      console.log('[PDF Import] Encrypted data found but no encryption key available');
+      return null;
+    }
+    try {
+      const decrypted = await decrypt(cleanEncrypted, keyManager.getKey());
+      const parsed = JSON.parse(decrypted);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.version === 2 && Array.isArray(parsed.blocks)) return parsed as ResumeDataAny;
+        if (parsed.personalInfo || parsed.workExperience || parsed.education || parsed.skills) return parsed as Partial<ResumeDataV1>;
+      }
+    } catch (e) {
+      console.log('[PDF Import] Failed to decrypt embedded data:', e);
+    }
+    return null;
+  }
 
   // pdfjs-dist sometimes inserts spaces between every character when extracting text
   // Remove ALL whitespace and try to parse
