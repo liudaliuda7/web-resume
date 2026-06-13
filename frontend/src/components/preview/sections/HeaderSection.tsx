@@ -1,5 +1,6 @@
-import { HeaderBlockData } from '@/types/blocks';
+import { HeaderBlockData, Localizable } from '@/types/blocks';
 import { TemplateConfig } from '@/types/template';
+import { useLocale } from '@/hooks/useLocale';
 
 interface Props {
   personalInfo: HeaderBlockData;
@@ -8,13 +9,17 @@ interface Props {
 }
 
 export function HeaderSection({ personalInfo, config, variant = 'centered' }: Props) {
+  const { t } = useLocale();
+
   const contactItems = [
     personalInfo.email,
     personalInfo.phone,
-    personalInfo.location,
+    t(personalInfo.location),
     personalInfo.linkedIn,
     personalInfo.website,
   ].filter(Boolean);
+
+  const fullName = t(personalInfo.fullName) || 'Your Name';
 
   if (variant === 'compact') {
     return (
@@ -26,7 +31,7 @@ export function HeaderSection({ personalInfo, config, variant = 'centered' }: Pr
           color: 'var(--color-text)',
           fontFamily: 'var(--font-family)',
         }}>
-          {personalInfo.fullName || 'Your Name'}
+          {fullName}
         </h1>
         <div style={{ fontSize: '9pt', color: 'var(--color-secondary)', lineHeight: '1.4' }}>
           {contactItems.map((item, i) => (
@@ -51,7 +56,7 @@ export function HeaderSection({ personalInfo, config, variant = 'centered' }: Pr
         color: 'var(--color-text)',
         fontFamily: 'var(--font-family)',
       }}>
-        {personalInfo.fullName || 'Your Name'}
+        {fullName}
       </h1>
       <div style={{
         fontSize: '9.5pt',

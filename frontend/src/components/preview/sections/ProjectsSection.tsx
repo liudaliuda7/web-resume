@@ -1,11 +1,13 @@
-import { ProjectEntry } from '@/types/blocks';
+import { ProjectEntry, Localizable } from '@/types/blocks';
+import { useLocale } from '@/hooks/useLocale';
 
 interface Props {
-  label: string;
+  label: Localizable<string>;
   entries: ProjectEntry[];
 }
 
 export function ProjectsSection({ label, entries }: Props) {
+  const { t } = useLocale();
   if (entries.length === 0) return null;
 
   return (
@@ -20,13 +22,13 @@ export function ProjectsSection({ label, entries }: Props) {
         color: 'var(--color-primary)',
         fontFamily: 'var(--font-family)',
       }}>
-        {label}
+        {t(label)}
       </h2>
       {entries.map((entry) => (
         <div key={entry.id} style={{ marginBottom: '10px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <strong style={{ fontSize: 'var(--font-body)', color: 'var(--color-text)' }}>
-              {entry.name}
+              {t(entry.name)}
               {entry.url && (
                 <span style={{ fontWeight: 400, fontSize: '9pt', color: 'var(--color-secondary)', marginLeft: '6px' }}>
                   {entry.url}
@@ -39,9 +41,9 @@ export function ProjectsSection({ label, entries }: Props) {
               </span>
             )}
           </div>
-          {entry.description && (
+          {t(entry.description) && (
             <p style={{ margin: '2px 0 0 0', fontSize: 'var(--font-body)', color: 'var(--color-text)' }}>
-              {entry.description}
+              {t(entry.description)}
             </p>
           )}
           {entry.technologies.length > 0 && (

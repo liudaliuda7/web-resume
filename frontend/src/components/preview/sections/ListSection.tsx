@@ -1,11 +1,13 @@
-import { ListItem } from '@/types/blocks';
+import { ListItem, Localizable } from '@/types/blocks';
+import { useLocale } from '@/hooks/useLocale';
 
 interface Props {
-  label: string;
+  label: Localizable<string>;
   items: ListItem[];
 }
 
 export function ListSection({ label, items }: Props) {
+  const { t } = useLocale();
   if (items.length === 0) return null;
 
   return (
@@ -20,11 +22,11 @@ export function ListSection({ label, items }: Props) {
         color: 'var(--color-primary)',
         fontFamily: 'var(--font-family)',
       }}>
-        {label}
+        {t(label)}
       </h2>
       <ul style={{ margin: 0, paddingLeft: '18px', fontSize: 'var(--font-body)', color: 'var(--color-text)' }}>
         {items.map((item) => (
-          <li key={item.id} style={{ marginBottom: '3px' }}>{item.text}</li>
+          <li key={item.id} style={{ marginBottom: '3px' }}>{t(item.text)}</li>
         ))}
       </ul>
     </div>

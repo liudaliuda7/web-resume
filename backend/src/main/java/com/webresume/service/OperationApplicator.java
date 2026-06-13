@@ -85,7 +85,10 @@ public class OperationApplicator {
         String section = operation.getSection();
         String field = operation.getField();
         Object value = operation.getValue();
-        String key = CrdtState.fieldKey(section, field);
+        String locale = operation.getLocale();
+        String key = locale != null
+                ? CrdtState.fieldKey(section, field + "." + locale)
+                : CrdtState.fieldKey(section, field);
 
         if (!crdt.shouldAcceptFieldWrite(key, operation.getLamportTimestamp(), operation.getClientId())) {
             return false;
@@ -94,10 +97,31 @@ public class OperationApplicator {
         JsonNode sectionNode = resolveSection(root, section);
         if (sectionNode != null && sectionNode.isObject()) {
             ObjectNode sectionObj = (ObjectNode) sectionNode;
-            if (value == null) {
-                sectionObj.putNull(field);
+            if (locale != null) {
+                JsonNode fieldNode = sectionObj.get(field);
+                ObjectNode localeMap;
+                if (fieldNode != null && fieldNode.isObject()) {
+                    localeMap = (ObjectNode) fieldNode;
+                } else {
+                    localeMap = objectMapper.createObjectNode();
+                    if (fieldNode != null && fieldNode.isTextual()) {
+                        localeMap.put(locale, fieldNode.asText());
+                    }
+                }
+                if (value == null) {
+                    localeMap.putNull(locale);
+                } else {
+                    localeMap.put(locale, value.toString());
+                }
+                sectionObj.set(field, localeMap);
             } else {
-                sectionObj.put(field, value.toString());
+                if (value == null) {
+                    sectionObj.putNull(field);
+                } else if (value instanceof java.util.Map) {
+                    sectionObj.set(field, objectMapper.valueToTree(value));
+                } else {
+                    sectionObj.put(field, value.toString());
+                }
             }
             return true;
         }
@@ -166,12 +190,15 @@ public class OperationApplicator {
         String itemId = operation.getItemId();
         String field = operation.getField();
         Object value = operation.getValue();
+        String locale = operation.getLocale();
 
         if (!crdt.isItemPresent(section, itemId)) {
             crdt.recordItemAdd(section, itemId, operation.getLamportTimestamp(), operation.getClientId());
         }
 
-        String key = CrdtState.itemFieldKey(section, itemId, field);
+        String key = locale != null
+                ? CrdtState.itemFieldKey(section, itemId, field + "." + locale)
+                : CrdtState.itemFieldKey(section, itemId, field);
         if (!crdt.shouldAcceptFieldWrite(key, operation.getLamportTimestamp(), operation.getClientId())) {
             return false;
         }
@@ -186,12 +213,33 @@ public class OperationApplicator {
         JsonNode item = array.get(index);
         if (item.isObject()) {
             ObjectNode itemObj = (ObjectNode) item;
-            if (value == null) {
-                itemObj.putNull(field);
-            } else if (value instanceof java.util.List) {
-                itemObj.set(field, objectMapper.valueToTree(value));
+            if (locale != null) {
+                JsonNode fieldNode = itemObj.get(field);
+                ObjectNode localeMap;
+                if (fieldNode != null && fieldNode.isObject()) {
+                    localeMap = (ObjectNode) fieldNode;
+                } else {
+                    localeMap = objectMapper.createObjectNode();
+                    if (fieldNode != null && fieldNode.isTextual()) {
+                        localeMap.put(locale, fieldNode.asText());
+                    }
+                }
+                if (value == null) {
+                    localeMap.putNull(locale);
+                } else {
+                    localeMap.put(locale, value.toString());
+                }
+                itemObj.set(field, localeMap);
             } else {
-                itemObj.put(field, value.toString());
+                if (value == null) {
+                    itemObj.putNull(field);
+                } else if (value instanceof java.util.List) {
+                    itemObj.set(field, objectMapper.valueToTree(value));
+                } else if (value instanceof java.util.Map) {
+                    itemObj.set(field, objectMapper.valueToTree(value));
+                } else {
+                    itemObj.put(field, value.toString());
+                }
             }
             return true;
         }

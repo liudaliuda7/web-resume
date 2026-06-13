@@ -1,3 +1,5 @@
+export type Localizable<T = string> = T | Record<string, T>;
+
 export type BlockType =
   | 'header'
   | 'text'
@@ -10,7 +12,7 @@ export type BlockType =
 export interface BlockBase {
   id: string;
   type: BlockType;
-  label: string;
+  label: Localizable<string>;
   icon?: string;
   visible: boolean;
   order: number;
@@ -18,25 +20,25 @@ export interface BlockBase {
 }
 
 export interface HeaderBlockData {
-  fullName: string;
+  fullName: Localizable<string>;
   email: string;
   phone: string;
-  location: string;
+  location: Localizable<string>;
   linkedIn: string;
   website: string;
 }
 
 export interface TextBlockData {
-  content: string;
+  content: Localizable<string>;
 }
 
 export interface TimelineEntry {
   id: string;
-  title: string;
-  subtitle: string;
+  title: Localizable<string>;
+  subtitle: Localizable<string>;
   startDate: string;
   endDate: string;
-  description: string;
+  description: Localizable<string>;
   meta?: string;
 }
 
@@ -47,7 +49,7 @@ export interface TimelineBlockData {
 
 export interface TagCloudCategory {
   id: string;
-  category: string;
+  category: Localizable<string>;
   items: string[];
 }
 
@@ -57,7 +59,7 @@ export interface TagCloudBlockData {
 
 export interface ListItem {
   id: string;
-  text: string;
+  text: Localizable<string>;
 }
 
 export interface ListBlockData {
@@ -66,9 +68,9 @@ export interface ListBlockData {
 
 export interface ProjectEntry {
   id: string;
-  name: string;
+  name: Localizable<string>;
   url?: string;
-  description: string;
+  description: Localizable<string>;
   technologies: string[];
   startDate?: string;
   endDate?: string;
@@ -80,8 +82,8 @@ export interface ProjectsBlockData {
 
 export interface CertificateEntry {
   id: string;
-  name: string;
-  issuer: string;
+  name: Localizable<string>;
+  issuer: Localizable<string>;
   date: string;
   url?: string;
 }

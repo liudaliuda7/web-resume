@@ -3,6 +3,7 @@ import { TemplateConfig } from '@/types/template';
 import { HeaderBlockData } from '@/types/blocks';
 import { HeaderSection } from '../sections/HeaderSection';
 import { BlockRenderer } from '../BlockRenderer';
+import { useLocale } from '@/hooks/useLocale';
 
 export interface LayoutProps {
   data: ResumeData;
@@ -10,6 +11,9 @@ export interface LayoutProps {
 }
 
 export function ClassicLayout({ data, config }: LayoutProps) {
+  const { dir } = useLocale();
+  const isRtl = dir === 'rtl';
+
   const cssVars = {
     '--color-primary': config.colors.primary,
     '--color-secondary': config.colors.secondary,
@@ -32,6 +36,8 @@ export function ClassicLayout({ data, config }: LayoutProps) {
       lineHeight: '1.4',
       color: 'var(--color-text)',
       backgroundColor: 'var(--color-bg)',
+      direction: dir,
+      textAlign: isRtl ? 'right' : 'left',
     }}>
       {headerBlock && (
         <HeaderSection personalInfo={headerBlock.data as HeaderBlockData} config={config} variant="centered" />

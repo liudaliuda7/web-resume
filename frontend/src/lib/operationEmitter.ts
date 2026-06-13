@@ -2,13 +2,14 @@ import { v4 as uuidv4 } from 'uuid';
 import { OperationMessage } from '@/types/collaboration';
 import { lamportClock } from './lamportClock';
 
-export function createUpdateFieldOp(section: string, field: string, value: unknown): OperationMessage {
+export function createUpdateFieldOp(section: string, field: string, value: unknown, locale?: string): OperationMessage {
   return {
     operationId: uuidv4(),
     type: 'UPDATE_FIELD',
     section,
     field,
     value,
+    locale,
     timestamp: Date.now(),
     lamportTimestamp: lamportClock.tick(),
     clientId: lamportClock.clientId,
@@ -40,7 +41,7 @@ export function createRemoveItemOp(section: string, itemId: string): OperationMe
   };
 }
 
-export function createUpdateItemOp(section: string, itemId: string, field: string, value: unknown): OperationMessage {
+export function createUpdateItemOp(section: string, itemId: string, field: string, value: unknown, locale?: string): OperationMessage {
   return {
     operationId: uuidv4(),
     type: 'UPDATE_ITEM',
@@ -48,6 +49,7 @@ export function createUpdateItemOp(section: string, itemId: string, field: strin
     itemId,
     field,
     value,
+    locale,
     timestamp: Date.now(),
     lamportTimestamp: lamportClock.tick(),
     clientId: lamportClock.clientId,

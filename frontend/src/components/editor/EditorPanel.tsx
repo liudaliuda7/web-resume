@@ -8,14 +8,20 @@ import { BlockForm } from './BlockForm';
 import { AddBlockButton } from './AddBlockButton';
 import { TemplatePanel } from './TemplatePanel';
 import { AtsPanel } from './AtsPanel';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { useResumeStore } from '@/store/useResumeStore';
 import { ResumeBlock } from '@/types/blocks';
+import { useLocale } from '@/hooks/useLocale';
+import { resolveLocale } from '@/lib/i18n/resolveLocale';
+import { useI18nStore } from '@/store/useI18nStore';
 
 function BlockAccordion({ block }: { block: ResumeBlock }) {
   const removeBlock = useResumeStore((s) => s.removeBlock);
   const updateBlockMeta = useResumeStore((s) => s.updateBlockMeta);
+  const { t } = useLocale();
+  const resolvedLabel = t(block.label);
   const [editing, setEditing] = useState(false);
-  const [editLabel, setEditLabel] = useState(block.label);
+  const [editLabel, setEditLabel] = useState(resolvedLabel);
 
   const handleSaveLabel = () => {
     if (editLabel.trim()) {
@@ -38,11 +44,11 @@ function BlockAccordion({ block }: { block: ResumeBlock }) {
     </div>
   ) : (
     <div className="flex items-center gap-1">
-      <span>{block.label}</span>
+      <span>{resolvedLabel}</span>
       {block.removable && (
         <IconButton
           size="small"
-          onClick={(e) => { e.stopPropagation(); setEditing(true); setEditLabel(block.label); }}
+          onClick={(e) => { e.stopPropagation(); setEditing(true); setEditLabel(resolvedLabel); }}
           sx={{ opacity: 0.5, '&:hover': { opacity: 1 } }}
         >
           <Edit sx={{ fontSize: 14 }} />
@@ -77,6 +83,7 @@ export function EditorPanel() {
 
   return (
     <div className="flex flex-col">
+      <LanguageSwitcher />
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 1 }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth" sx={{ minHeight: 36 }}>
           <Tab label="Content" sx={{ minHeight: 36, py: 0.5, fontSize: '0.8rem' }} />

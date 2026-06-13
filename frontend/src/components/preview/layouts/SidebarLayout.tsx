@@ -2,6 +2,7 @@ import { ResumeData } from '@/types/resume';
 import { TemplateConfig } from '@/types/template';
 import { HeaderBlockData, TagCloudBlockData } from '@/types/blocks';
 import { BlockRenderer } from '../BlockRenderer';
+import { useLocale } from '@/hooks/useLocale';
 
 export interface LayoutProps {
   data: ResumeData;
@@ -9,6 +10,9 @@ export interface LayoutProps {
 }
 
 export function SidebarLayout({ data, config }: LayoutProps) {
+  const { t, dir } = useLocale();
+  const isRtl = dir === 'rtl';
+
   const cssVars = {
     '--color-primary': config.colors.primary,
     '--color-secondary': config.colors.secondary,
@@ -24,7 +28,7 @@ export function SidebarLayout({ data, config }: LayoutProps) {
   const contactItems = [
     { label: 'Email', value: headerData.email },
     { label: 'Phone', value: headerData.phone },
-    { label: 'Location', value: headerData.location },
+    { label: 'Location', value: t(headerData.location) },
     { label: 'LinkedIn', value: headerData.linkedIn },
     { label: 'Website', value: headerData.website },
   ].filter((item) => item.value);
@@ -48,14 +52,17 @@ export function SidebarLayout({ data, config }: LayoutProps) {
       gap: '0',
       margin: '-15mm',
       minHeight: '297mm',
+      direction: dir,
     }}>
       {/* Sidebar */}
       <div style={{
         width: '30%',
         backgroundColor: `${config.colors.primary}10`,
-        borderRight: `2px solid ${config.colors.primary}30`,
+        borderRight: isRtl ? 'none' : `2px solid ${config.colors.primary}30`,
+        borderLeft: isRtl ? `2px solid ${config.colors.primary}30` : 'none',
         padding: '15mm 12px 15mm 15mm',
         flexShrink: 0,
+        order: isRtl ? 1 : 0,
       }}>
         <h1 style={{
           fontSize: `${Math.min(config.font.headingSize, 20)}pt`,
@@ -65,10 +72,9 @@ export function SidebarLayout({ data, config }: LayoutProps) {
           fontFamily: 'var(--font-family)',
           lineHeight: '1.2',
         }}>
-          {headerData.fullName || 'Your Name'}
+          {t(headerData.fullName) || 'Your Name'}
         </h1>
 
-        {/* Contact info */}
         {contactItems.length > 0 && (
           <div style={{ marginBottom: '20px' }}>
             <h3 style={{
@@ -94,7 +100,6 @@ export function SidebarLayout({ data, config }: LayoutProps) {
           </div>
         )}
 
-        {/* Sidebar blocks (tagCloud/skills) */}
         {sidebarBlocks.map((block) => {
           if (block.type === 'tagCloud') {
             const tagData = block.data as TagCloudBlockData;
@@ -109,13 +114,13 @@ export function SidebarLayout({ data, config }: LayoutProps) {
                   marginBottom: '8px',
                   letterSpacing: '0.5px',
                 }}>
-                  {block.label}
+                  {t(block.label)}
                 </h3>
                 {tagData.categories.map((cat) => (
                   <div key={cat.id} style={{ marginBottom: '8px' }}>
-                    {cat.category && (
+                    {t(cat.category) && (
                       <div style={{ fontWeight: 600, fontSize: '9pt', color: 'var(--color-text)', marginBottom: '2px' }}>
-                        {cat.category}
+                        {t(cat.category)}
                       </div>
                     )}
                     <div style={{ fontSize: '9pt', color: 'var(--color-secondary)' }}>

@@ -39,7 +39,14 @@ public class ResumeBlockService {
                 ResumeBlock entity = new ResumeBlock();
                 entity.setBlockId(blockNode.path("id").asText(UUID.randomUUID().toString()));
                 entity.setType(blockNode.path("type").asText("text"));
-                entity.setLabel(blockNode.path("label").asText(""));
+
+                JsonNode labelNode = blockNode.path("label");
+                if (labelNode.isObject()) {
+                    entity.setLabel(labelNode.fields().hasNext() ? labelNode.fields().next().getValue().asText("") : "");
+                } else {
+                    entity.setLabel(labelNode.asText(""));
+                }
+
                 entity.setIcon(blockNode.has("icon") && !blockNode.get("icon").isNull()
                         ? blockNode.get("icon").asText() : null);
                 entity.setVisible(blockNode.path("visible").asBoolean(true));
@@ -61,41 +68,88 @@ public class ResumeBlockService {
             if (blocks == null || blocks.isEmpty()) {
                 byte[] rawData = resume.getData();
                 if (rawData != null && rawData.length > 0) {
+                    String rawStr = new String(rawData, StandardCharsets.UTF_8);
+                    JsonNode rawRoot = objectMapper.readTree(rawStr);
+                    int version = rawRoot.path("version").asInt(0);
+                    if (version == 2 || version == 3) {
+                        return rawData;
+                    }
                     return migrateV1ToV2(rawData);
                 }
                 return buildEmptyV2();
             }
 
+            // Check if original data has i18n metadata (V3)
+            byte[] rawData = resume.getData();
+            JsonNode originalRoot = null;
+            boolean isV3 = false;
+            if (rawData != null && rawData.length > 0) {
+                originalRoot = objectMapper.readTree(new String(rawData, StandardCharsets.UTF_8));
+                isV3 = originalRoot.path("version").asInt(0) == 3 && originalRoot.has("i18n");
+            }
+
             ObjectNode root = objectMapper.createObjectNode();
-            root.put("version", 2);
+            if (isV3) {
+                root.put("version", 3);
+                root.set("i18n", originalRoot.get("i18n"));
+            } else {
+                root.put("version", 2);
+            }
             ArrayNode blocksArray = root.putArray("blocks");
 
-            for (ResumeBlock block : blocks) {
-                ObjectNode blockNode = objectMapper.createObjectNode();
-                blockNode.put("id", block.getBlockId());
-                blockNode.put("type", block.getType());
-                blockNode.put("label", block.getLabel());
-                if (block.getIcon() != null) {
-                    blockNode.put("icon", block.getIcon());
+            // For V3, we need the original block JSON (with locale-map labels and data)
+            // since the entity only stores flattened label. Use the raw data blocks directly.
+            if (isV3 && originalRoot.has("blocks") && originalRoot.get("blocks").isArray()) {
+                ArrayNode origBlocks = (ArrayNode) originalRoot.get("blocks");
+                Map<String, JsonNode> origBlockMap = new HashMap<>();
+                for (JsonNode ob : origBlocks) {
+                    origBlockMap.put(ob.path("id").asText(), ob);
                 }
-                blockNode.put("visible", block.getVisible());
-                blockNode.put("order", block.getBlockOrder());
-                blockNode.put("removable", block.getRemovable());
-                blockNode.set("data", objectMapper.readTree(block.getData()));
-                blocksArray.add(blockNode);
+                for (ResumeBlock block : blocks) {
+                    JsonNode origBlock = origBlockMap.get(block.getBlockId());
+                    if (origBlock != null) {
+                        blocksArray.add(origBlock);
+                    } else {
+                        blocksArray.add(buildBlockNode(block));
+                    }
+                }
+            } else {
+                for (ResumeBlock block : blocks) {
+                    blocksArray.add(buildBlockNode(block));
+                }
+            }
+
+            // Preserve templateConfig if present in original
+            if (originalRoot != null && originalRoot.has("templateConfig")) {
+                root.set("templateConfig", originalRoot.get("templateConfig"));
             }
 
             return objectMapper.writeValueAsBytes(root);
         } catch (Exception e) {
-            throw new RuntimeException("Failed to assemble V2 JSON", e);
+            throw new RuntimeException("Failed to assemble JSON", e);
         }
     }
 
+    private ObjectNode buildBlockNode(ResumeBlock block) throws Exception {
+        ObjectNode blockNode = objectMapper.createObjectNode();
+        blockNode.put("id", block.getBlockId());
+        blockNode.put("type", block.getType());
+        blockNode.put("label", block.getLabel());
+        if (block.getIcon() != null) {
+            blockNode.put("icon", block.getIcon());
+        }
+        blockNode.put("visible", block.getVisible());
+        blockNode.put("order", block.getBlockOrder());
+        blockNode.put("removable", block.getRemovable());
+        blockNode.set("data", objectMapper.readTree(block.getData()));
+        return blockNode;
+    }
+
     private ArrayNode extractBlocks(JsonNode root) {
-        if (root.has("version") && root.get("version").asInt() == 2 && root.has("blocks")) {
-            JsonNode blocksNode = root.get("blocks");
-            if (blocksNode.isArray()) {
-                return (ArrayNode) blocksNode;
+        if (root.has("blocks") && root.get("blocks").isArray()) {
+            int version = root.path("version").asInt(0);
+            if (version == 2 || version == 3) {
+                return (ArrayNode) root.get("blocks");
             }
         }
         return null;

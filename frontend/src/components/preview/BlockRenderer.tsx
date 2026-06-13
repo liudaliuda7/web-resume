@@ -1,4 +1,4 @@
-import { ResumeBlock } from '@/types/blocks';
+import { ResumeBlock, Localizable } from '@/types/blocks';
 import { TextSection } from './sections/TextSection';
 import { TimelineSection } from './sections/TimelineSection';
 import { TagCloudSection } from './sections/TagCloudSection';

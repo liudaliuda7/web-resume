@@ -55,9 +55,24 @@ export interface ResumeDataV2 {
   templateConfig?: TemplateConfig;
 }
 
-export type ResumeDataAny = ResumeDataV1 | ResumeDataV2;
+// --- V3 i18n model ---
 
-export type ResumeData = ResumeDataV2;
+export interface I18nMetadata {
+  defaultLocale: string;
+  locales: string[];
+  glossary: Record<string, string>;
+}
+
+export interface ResumeDataV3 {
+  version: 3;
+  i18n: I18nMetadata;
+  blocks: ResumeBlock[];
+  templateConfig?: TemplateConfig;
+}
+
+export type ResumeDataAny = ResumeDataV1 | ResumeDataV2 | ResumeDataV3;
+
+export type ResumeData = ResumeDataV3;
 
 export interface Resume {
   id: number;
@@ -123,6 +138,11 @@ export function createDefaultBlocks(): ResumeBlock[] {
 }
 
 export const emptyResumeData: ResumeData = {
-  version: 2,
+  version: 3,
+  i18n: {
+    defaultLocale: 'zh',
+    locales: ['zh'],
+    glossary: {},
+  },
   blocks: createDefaultBlocks(),
 };

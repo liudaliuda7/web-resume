@@ -2,10 +2,12 @@
 
 import { useRef, useEffect, useState } from 'react';
 import { ResumeTemplate } from './ResumeTemplate';
+import { useLocale } from '@/hooks/useLocale';
 
 export function PreviewPanel() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  const { dir } = useLocale();
 
   useEffect(() => {
     const updateScale = () => {
@@ -25,6 +27,7 @@ export function PreviewPanel() {
     <div ref={containerRef} className="w-full py-4 flex flex-col items-center">
       <div
         id="resume-preview"
+        dir={dir}
         className="a4-page shadow-lg"
         style={{
           transform: `scale(${scale})`,

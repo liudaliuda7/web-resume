@@ -1,11 +1,13 @@
-import { TagCloudCategory } from '@/types/blocks';
+import { TagCloudCategory, Localizable } from '@/types/blocks';
+import { useLocale } from '@/hooks/useLocale';
 
 interface Props {
-  label: string;
+  label: Localizable<string>;
   categories: TagCloudCategory[];
 }
 
 export function TagCloudSection({ label, categories }: Props) {
+  const { t } = useLocale();
   if (categories.length === 0) return null;
 
   return (
@@ -20,11 +22,11 @@ export function TagCloudSection({ label, categories }: Props) {
         color: 'var(--color-primary)',
         fontFamily: 'var(--font-family)',
       }}>
-        {label}
+        {t(label)}
       </h2>
       {categories.map((cat) => (
         <div key={cat.id} style={{ marginBottom: '4px', fontSize: 'var(--font-body)', color: 'var(--color-text)' }}>
-          {cat.category && <strong>{cat.category}: </strong>}
+          {t(cat.category) && <strong>{t(cat.category)}: </strong>}
           {cat.items.join(', ')}
         </div>
       ))}

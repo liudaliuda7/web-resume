@@ -2,6 +2,7 @@
 
 import { TextField, Button, IconButton, Paper, Chip } from '@mui/material';
 import { Delete, Add } from '@mui/icons-material';
+import { LocaleTextField } from '../LocaleTextField';
 import { useResumeStore } from '@/store/useResumeStore';
 import { TagCloudBlockData } from '@/types/blocks';
 import { useState } from 'react';
@@ -14,7 +15,6 @@ interface Props {
 export function TagCloudBlockForm({ blockId, data }: Props) {
   const addBlockItem = useResumeStore((s) => s.addBlockItem);
   const removeBlockItem = useResumeStore((s) => s.removeBlockItem);
-  const updateBlockItem = useResumeStore((s) => s.updateBlockItem);
   const updateBlockData = useResumeStore((s) => s.updateBlockData);
   const [inputValues, setInputValues] = useState<Record<string, string>>({});
 
@@ -56,10 +56,13 @@ export function TagCloudBlockForm({ blockId, data }: Props) {
             <Delete fontSize="small" />
           </IconButton>
           <div className="flex flex-col gap-3 pr-8">
-            <TextField
+            <LocaleTextField
               label="Category"
-              value={cat.category}
-              onChange={(e) => updateBlockItem(blockId, cat.id, 'category', e.target.value)}
+              localeValue={cat.category}
+              onLocaleChange={(v) => updateBlockData(blockId, (d: TagCloudBlockData) => {
+                const c = d.categories.find((c2) => c2.id === cat.id);
+                if (c) c.category = v;
+              })}
               fullWidth
               placeholder="e.g., Programming Languages"
             />

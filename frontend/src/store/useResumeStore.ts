@@ -6,6 +6,7 @@ import { TemplateConfig, LayoutType, FontFamily, DEFAULT_TEMPLATE_CONFIG } from 
 import { ResumeBlock, BlockType, HeaderBlockData, TextBlockData, TimelineBlockData, TimelineEntry, TagCloudBlockData, TagCloudCategory, ListBlockData, ProjectsBlockData, ProjectEntry, CertificatesBlockData, CertificateEntry, BLOCK_TYPE_DEFAULTS } from '@/types/blocks';
 import { OperationMessage } from '@/types/collaboration';
 import { migrateResumeData } from '@/lib/migration/migrateResumeData';
+import { useI18nStore } from '@/store/useI18nStore';
 
 interface ResumeListItem {
   id: number;
@@ -291,6 +292,9 @@ export const useResumeStore = create<ResumeState>()(
         if (title !== undefined) state.title = title;
         if (templateId !== undefined) state.templateId = templateId ?? null;
         state.isDirty = false;
+        if (migrated.i18n) {
+          useI18nStore.getState().hydrateFromResume(migrated.i18n);
+        }
       }),
 
     setTemplateId: (templateId) =>
@@ -309,7 +313,7 @@ export const useResumeStore = create<ResumeState>()(
         state.currentResumeId = null;
         state.templateId = null;
         state.title = 'Untitled Resume';
-        state.data = { version: 2, blocks: createDefaultBlocks() };
+        state.data = { version: 3, i18n: { defaultLocale: 'zh', locales: ['zh'], glossary: {} }, blocks: createDefaultBlocks() };
         state.templateConfig = DEFAULT_TEMPLATE_CONFIG;
         state.isDirty = false;
       }),

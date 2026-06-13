@@ -12,6 +12,7 @@ export interface OperationMessage {
   userName?: string;
   lamportTimestamp: number;
   clientId: string;
+  locale?: string;
 }
 
 export type OperationType =

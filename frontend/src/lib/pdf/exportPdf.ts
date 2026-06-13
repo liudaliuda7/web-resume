@@ -6,20 +6,36 @@ import { encrypt } from '@/lib/crypto/encryption';
 const RESUME_MARKER_BEGIN = '___RESUME_DATA_BEGIN___';
 const RESUME_MARKER_END = '___RESUME_DATA_END___';
 
-// Cache for loaded font binary
-let fontBinary: ArrayBuffer | null = null;
-
-async function loadChineseFont(): Promise<ArrayBuffer> {
-  if (fontBinary) return fontBinary;
-  const response = await fetch('/fonts/NotoSansSC-Regular.otf');
-  if (!response.ok) {
-    throw new Error(`Failed to load Chinese font: ${response.status}`);
-  }
-  fontBinary = await response.arrayBuffer();
-  return fontBinary;
+interface FontConfig {
+  file: string;
+  family: string;
 }
 
-export async function exportResumeToPdf(fileName: string, resumeData?: string): Promise<void> {
+const LOCALE_FONTS: Record<string, FontConfig> = {
+  zh: { file: '/fonts/NotoSansSC-Regular.otf', family: 'NotoSansSC' },
+  ja: { file: '/fonts/NotoSansJP-Regular.otf', family: 'NotoSansJP' },
+  ko: { file: '/fonts/NotoSansKR-Regular.otf', family: 'NotoSansKR' },
+  ar: { file: '/fonts/NotoSansArabic-Regular.otf', family: 'NotoSansArabic' },
+  he: { file: '/fonts/NotoSansHebrew-Regular.otf', family: 'NotoSansHebrew' },
+};
+
+const fontCache: Record<string, ArrayBuffer> = {};
+
+async function loadFont(path: string): Promise<ArrayBuffer> {
+  if (fontCache[path]) return fontCache[path];
+  const response = await fetch(path);
+  if (!response.ok) {
+    throw new Error(`Failed to load font ${path}: ${response.status}`);
+  }
+  fontCache[path] = await response.arrayBuffer();
+  return fontCache[path];
+}
+
+function getFontForLocale(locale: string): FontConfig | null {
+  return LOCALE_FONTS[locale] || null;
+}
+
+export async function exportResumeToPdf(fileName: string, resumeData?: string, locale?: string): Promise<void> {
   const element = document.getElementById('resume-preview');
   if (!element) throw new Error('Preview element not found');
 
@@ -39,21 +55,21 @@ export async function exportResumeToPdf(fileName: string, resumeData?: string): 
   const pdfWidth = pdf.internal.pageSize.getWidth();
   const pdfHeight = pdf.internal.pageSize.getHeight();
 
-  // Add the visual screenshot
   pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
 
-  // Load and register Chinese font for text embedding
-  try {
-    const fontBuffer = await loadChineseFont();
-    const fontBase64 = arrayBufferToBase64(fontBuffer);
-    pdf.addFileToVFS('NotoSansSC-Regular.otf', fontBase64);
-    pdf.addFont('NotoSansSC-Regular.otf', 'NotoSansSC', 'normal');
-    pdf.setFont('NotoSansSC');
-  } catch (e) {
-    console.warn('[PDF Export] Failed to load Chinese font, falling back to default:', e);
+  const fontConfig = locale ? getFontForLocale(locale) : LOCALE_FONTS.zh;
+  if (fontConfig) {
+    try {
+      const fontBuffer = await loadFont(fontConfig.file);
+      const fontBase64 = arrayBufferToBase64(fontBuffer);
+      pdf.addFileToVFS(fontConfig.file.split('/').pop()!, fontBase64);
+      pdf.addFont(fontConfig.file.split('/').pop()!, fontConfig.family, 'normal');
+      pdf.setFont(fontConfig.family);
+    } catch (e) {
+      console.warn('[PDF Export] Failed to load font for locale ' + locale + ', falling back to default:', e);
+    }
   }
 
-  // Embed the raw resume JSON as invisible text so it can be re-imported
   if (resumeData) {
     let embedPayload = resumeData;
     if (keyManager.isEncryptionEnabled() && keyManager.isReady()) {
@@ -62,14 +78,12 @@ export async function exportResumeToPdf(fileName: string, resumeData?: string): 
     const payload = RESUME_MARKER_BEGIN + embedPayload + RESUME_MARKER_END;
     pdf.setFontSize(1);
     pdf.setTextColor(255, 255, 255);
-    // Split payload into chunks to avoid line-break issues in jsPDF
     const chunkSize = 2000;
     for (let i = 0; i < payload.length; i += chunkSize) {
       const chunk = payload.slice(i, i + chunkSize);
       pdf.text(chunk, 0, pdfHeight - 0.5);
     }
 
-    // Also store in metadata as fallback
     pdf.setProperties({
       subject: payload,
     });

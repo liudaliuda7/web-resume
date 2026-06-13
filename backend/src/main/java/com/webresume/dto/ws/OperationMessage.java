@@ -14,6 +14,7 @@ public class OperationMessage {
     private String userName;
     private long lamportTimestamp;
     private String clientId;
+    private String locale;
 
     public String getOperationId() { return operationId; }
     public void setOperationId(String operationId) { this.operationId = operationId; }
@@ -41,4 +42,6 @@ public class OperationMessage {
     public void setLamportTimestamp(long lamportTimestamp) { this.lamportTimestamp = lamportTimestamp; }
     public String getClientId() { return clientId; }
     public void setClientId(String clientId) { this.clientId = clientId; }
+    public String getLocale() { return locale; }
+    public void setLocale(String locale) { this.locale = locale; }
 }

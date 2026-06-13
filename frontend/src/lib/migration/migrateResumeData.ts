@@ -1,7 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
-import { ResumeDataV1, ResumeDataV2, createDefaultBlocks } from '@/types/resume';
-import { ResumeBlock, HeaderBlockData, TextBlockData, TimelineBlockData, TimelineEntry, TagCloudBlockData } from '@/types/blocks';
+import { ResumeDataV1, ResumeDataV2, ResumeDataV3, I18nMetadata, createDefaultBlocks } from '@/types/resume';
+import { ResumeBlock, HeaderBlockData, TextBlockData, TimelineBlockData, TimelineEntry, TagCloudBlockData, Localizable } from '@/types/blocks';
 import { TemplateConfig, DEFAULT_TEMPLATE_CONFIG, LegacyTemplateConfig } from '@/types/template';
+import { detectLocale, wrapInLocale } from '@/lib/i18n/resolveLocale';
 
 function isV1Data(data: any): data is ResumeDataV1 {
   return data && !data.version && 'personalInfo' in data;
@@ -11,15 +12,113 @@ function isV2Data(data: any): data is ResumeDataV2 {
   return data && data.version === 2 && Array.isArray(data.blocks);
 }
 
-export function migrateResumeData(data: any): ResumeDataV2 {
-  if (isV2Data(data)) {
-    return data;
+function isV3Data(data: any): data is ResumeDataV3 {
+  return data && data.version === 3 && Array.isArray(data.blocks) && data.i18n;
+}
+
+function detectDefaultLocale(blocks: any[]): string {
+  for (const block of blocks) {
+    if (block.type === 'text' && block.data?.content && typeof block.data.content === 'string') {
+      return detectLocale(block.data.content);
+    }
+    if (block.type === 'header' && block.data?.fullName && typeof block.data.fullName === 'string') {
+      return detectLocale(block.data.fullName);
+    }
+  }
+  return 'zh';
+}
+
+function wrapLocalizable(value: any, locale: string): Localizable<string> {
+  if (value === null || value === undefined) return { [locale]: '' };
+  if (typeof value === 'string') return { [locale]: value };
+  if (typeof value === 'object' && !Array.isArray(value)) return value;
+  return { [locale]: '' };
+}
+
+function migrateBlockDataToV3(block: any, locale: string): any {
+  const data = { ...block.data };
+
+  switch (block.type) {
+    case 'header':
+      data.fullName = wrapLocalizable(data.fullName, locale);
+      data.location = wrapLocalizable(data.location, locale);
+      break;
+    case 'text':
+      data.content = wrapLocalizable(data.content, locale);
+      break;
+    case 'timeline':
+      if (data.entries) {
+        data.entries = data.entries.map((entry: any) => ({
+          ...entry,
+          title: wrapLocalizable(entry.title, locale),
+          subtitle: wrapLocalizable(entry.subtitle, locale),
+          description: wrapLocalizable(entry.description, locale),
+        }));
+      }
+      break;
+    case 'tagCloud':
+      if (data.categories) {
+        data.categories = data.categories.map((cat: any) => ({
+          ...cat,
+          category: wrapLocalizable(cat.category, locale),
+        }));
+      }
+      break;
+    case 'list':
+      if (data.items) {
+        data.items = data.items.map((item: any) => ({
+          ...item,
+          text: wrapLocalizable(item.text, locale),
+        }));
+      }
+      break;
+    case 'projects':
+      if (data.entries) {
+        data.entries = data.entries.map((entry: any) => ({
+          ...entry,
+          name: wrapLocalizable(entry.name, locale),
+          description: wrapLocalizable(entry.description, locale),
+        }));
+      }
+      break;
+    case 'certificates':
+      if (data.entries) {
+        data.entries = data.entries.map((entry: any) => ({
+          ...entry,
+          name: wrapLocalizable(entry.name, locale),
+          issuer: wrapLocalizable(entry.issuer, locale),
+        }));
+      }
+      break;
   }
 
-  if (!isV1Data(data)) {
-    return { version: 2, blocks: createDefaultBlocks() };
-  }
+  return data;
+}
 
+function migrateV2ToV3(data: ResumeDataV2): ResumeDataV3 {
+  const defaultLocale = detectDefaultLocale(data.blocks);
+
+  const blocks: ResumeBlock[] = data.blocks.map((block: any) => ({
+    ...block,
+    label: wrapLocalizable(block.label, defaultLocale),
+    data: migrateBlockDataToV3(block, defaultLocale),
+  }));
+
+  const i18n: I18nMetadata = {
+    defaultLocale,
+    locales: [defaultLocale],
+    glossary: {},
+  };
+
+  return {
+    version: 3,
+    i18n,
+    blocks,
+    ...(data.templateConfig ? { templateConfig: data.templateConfig } : {}),
+  };
+}
+
+function migrateV1ToV2(data: ResumeDataV1): ResumeDataV2 {
   const blocks: ResumeBlock[] = [];
 
   const headerData: HeaderBlockData = {
@@ -151,5 +250,26 @@ export function migrateResumeData(data: any): ResumeDataV2 {
     version: 2,
     blocks,
     ...(templateConfig ? { templateConfig } : {}),
+  };
+}
+
+export function migrateResumeData(data: any): ResumeDataV3 {
+  if (isV3Data(data)) {
+    return data;
+  }
+
+  if (isV2Data(data)) {
+    return migrateV2ToV3(data);
+  }
+
+  if (isV1Data(data)) {
+    const v2 = migrateV1ToV2(data);
+    return migrateV2ToV3(v2);
+  }
+
+  return {
+    version: 3,
+    i18n: { defaultLocale: 'zh', locales: ['zh'], glossary: {} },
+    blocks: createDefaultBlocks(),
   };
 }

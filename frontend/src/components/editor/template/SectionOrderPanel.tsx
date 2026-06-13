@@ -4,6 +4,7 @@ import { Box, Typography, Switch } from '@mui/material';
 import { DragHandle } from '@mui/icons-material';
 import { useResumeStore } from '@/store/useResumeStore';
 import { ResumeBlock } from '@/types/blocks';
+import { useLocale } from '@/hooks/useLocale';
 import {
   DndContext,
   closestCenter,
@@ -23,6 +24,7 @@ import { CSS } from '@dnd-kit/utilities';
 
 function SortableItem({ block, onToggle }: { block: ResumeBlock; onToggle: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: block.id });
+  const { t } = useLocale();
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -49,7 +51,7 @@ function SortableItem({ block, onToggle }: { block: ResumeBlock; onToggle: () =>
         <DragHandle fontSize="small" />
       </Box>
       <Typography variant="body2" sx={{ flex: 1, fontSize: '0.8rem' }}>
-        {block.label}
+        {t(block.label)}
       </Typography>
       <Switch
         size="small"
@@ -79,7 +81,6 @@ export function SectionOrderPanel() {
     if (over && active.id !== over.id) {
       const oldIndex = sortedBlocks.findIndex((b) => b.id === active.id);
       const newIndex = sortedBlocks.findIndex((b) => b.id === over.id);
-      // +1 offset because header is always at index 0
       reorderBlocks(oldIndex + 1, newIndex + 1);
     }
   }

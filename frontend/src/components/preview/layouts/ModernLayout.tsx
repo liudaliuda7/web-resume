@@ -2,6 +2,7 @@ import { ResumeData } from '@/types/resume';
 import { TemplateConfig } from '@/types/template';
 import { HeaderBlockData } from '@/types/blocks';
 import { BlockRenderer } from '../BlockRenderer';
+import { useLocale } from '@/hooks/useLocale';
 
 export interface LayoutProps {
   data: ResumeData;
@@ -9,6 +10,9 @@ export interface LayoutProps {
 }
 
 export function ModernLayout({ data, config }: LayoutProps) {
+  const { t, dir } = useLocale();
+  const isRtl = dir === 'rtl';
+
   const cssVars = {
     '--color-primary': config.colors.primary,
     '--color-secondary': config.colors.secondary,
@@ -24,7 +28,7 @@ export function ModernLayout({ data, config }: LayoutProps) {
   const contactItems = [
     headerData.email,
     headerData.phone,
-    headerData.location,
+    t(headerData.location),
     headerData.linkedIn,
     headerData.website,
   ].filter(Boolean);
@@ -41,8 +45,9 @@ export function ModernLayout({ data, config }: LayoutProps) {
       lineHeight: '1.5',
       color: 'var(--color-text)',
       backgroundColor: 'var(--color-bg)',
+      direction: dir,
+      textAlign: isRtl ? 'right' : 'left',
     }}>
-      {/* Modern colored header band */}
       <div style={{
         backgroundColor: config.colors.primary,
         margin: '-15mm -15mm 16px -15mm',
@@ -55,8 +60,9 @@ export function ModernLayout({ data, config }: LayoutProps) {
           color: '#FFFFFF',
           fontFamily: 'var(--font-family)',
           letterSpacing: '0.5px',
+          textAlign: isRtl ? 'right' : 'left',
         }}>
-          {headerData.fullName || 'Your Name'}
+          {t(headerData.fullName) || 'Your Name'}
         </h1>
         <div style={{
           fontSize: '9.5pt',
@@ -64,6 +70,7 @@ export function ModernLayout({ data, config }: LayoutProps) {
           display: 'flex',
           flexWrap: 'wrap',
           gap: '12px',
+          justifyContent: isRtl ? 'flex-end' : 'flex-start',
         }}>
           {contactItems.map((item, i) => (
             <span key={i}>{item}</span>
@@ -71,7 +78,6 @@ export function ModernLayout({ data, config }: LayoutProps) {
         </div>
       </div>
 
-      {/* Body sections */}
       {bodyBlocks.map((block) => (
         <BlockRenderer key={block.id} block={block} />
       ))}

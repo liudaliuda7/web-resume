@@ -1,12 +1,14 @@
-import { TimelineEntry } from '@/types/blocks';
+import { TimelineEntry, Localizable } from '@/types/blocks';
+import { useLocale } from '@/hooks/useLocale';
 
 interface Props {
-  label: string;
+  label: Localizable<string>;
   entries: TimelineEntry[];
   variant: 'work' | 'education' | 'generic';
 }
 
 export function TimelineSection({ label, entries, variant }: Props) {
+  const { t } = useLocale();
   if (entries.length === 0) return null;
 
   return (
@@ -21,25 +23,25 @@ export function TimelineSection({ label, entries, variant }: Props) {
         color: 'var(--color-primary)',
         fontFamily: 'var(--font-family)',
       }}>
-        {label}
+        {t(label)}
       </h2>
       {entries.map((entry) => (
         <div key={entry.id} style={{ marginBottom: '10px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <strong style={{ fontSize: 'var(--font-body)', color: 'var(--color-text)' }}>
-              {entry.title || 'Title'}
+              {t(entry.title) || 'Title'}
             </strong>
             <span style={{ fontSize: '9.5pt', color: 'var(--color-secondary)' }}>
               {entry.startDate} - {entry.endDate || 'Present'}
             </span>
           </div>
           <div style={{ fontSize: 'var(--font-body)', color: 'var(--color-secondary)', fontStyle: 'italic' }}>
-            {entry.subtitle || 'Organization'}
+            {t(entry.subtitle) || 'Organization'}
             {entry.meta && <span> &mdash; {entry.meta}</span>}
           </div>
-          {entry.description && (
+          {t(entry.description) && (
             <ul style={{ margin: '4px 0 0 0', paddingLeft: '18px', fontSize: 'var(--font-body)', color: 'var(--color-text)' }}>
-              {entry.description.split('\n').filter(Boolean).map((line, i) => (
+              {t(entry.description).split('\n').filter(Boolean).map((line: string, i: number) => (
                 <li key={i} style={{ marginBottom: '2px' }}>{line}</li>
               ))}
             </ul>

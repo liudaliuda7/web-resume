@@ -2,6 +2,7 @@
 
 import { TextField, Button, IconButton, Paper } from '@mui/material';
 import { Delete, Add } from '@mui/icons-material';
+import { LocaleTextField } from '../LocaleTextField';
 import { useResumeStore } from '@/store/useResumeStore';
 import { CertificatesBlockData } from '@/types/blocks';
 
@@ -14,6 +15,7 @@ export function CertificatesBlockForm({ blockId, data }: Props) {
   const addBlockItem = useResumeStore((s) => s.addBlockItem);
   const removeBlockItem = useResumeStore((s) => s.removeBlockItem);
   const updateBlockItem = useResumeStore((s) => s.updateBlockItem);
+  const updateBlockData = useResumeStore((s) => s.updateBlockData);
 
   return (
     <div className="flex flex-col gap-4">
@@ -28,17 +30,23 @@ export function CertificatesBlockForm({ blockId, data }: Props) {
             <Delete fontSize="small" />
           </IconButton>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pr-8">
-            <TextField
+            <LocaleTextField
               label="Certificate Name"
-              value={entry.name}
-              onChange={(e) => updateBlockItem(blockId, entry.id, 'name', e.target.value)}
+              localeValue={entry.name}
+              onLocaleChange={(v) => updateBlockData(blockId, (d: CertificatesBlockData) => {
+                const en = d.entries.find((e) => e.id === entry.id);
+                if (en) en.name = v;
+              })}
               fullWidth
               className="sm:col-span-2"
             />
-            <TextField
+            <LocaleTextField
               label="Issuer"
-              value={entry.issuer}
-              onChange={(e) => updateBlockItem(blockId, entry.id, 'issuer', e.target.value)}
+              localeValue={entry.issuer}
+              onLocaleChange={(v) => updateBlockData(blockId, (d: CertificatesBlockData) => {
+                const en = d.entries.find((e) => e.id === entry.id);
+                if (en) en.issuer = v;
+              })}
               fullWidth
             />
             <TextField

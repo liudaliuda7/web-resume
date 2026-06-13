@@ -1,6 +1,7 @@
 'use client';
 
 import { TextField } from '@mui/material';
+import { LocaleTextField } from '../LocaleTextField';
 import { useResumeStore } from '@/store/useResumeStore';
 import { HeaderBlockData } from '@/types/blocks';
 
@@ -12,7 +13,7 @@ interface Props {
 export function HeaderBlockForm({ blockId, data }: Props) {
   const updateBlockData = useResumeStore((s) => s.updateBlockData);
 
-  const update = (field: keyof HeaderBlockData, value: string) => {
+  const updatePlain = (field: 'email' | 'phone' | 'linkedIn' | 'website', value: string) => {
     updateBlockData(blockId, (d: HeaderBlockData) => {
       d[field] = value;
     });
@@ -20,10 +21,10 @@ export function HeaderBlockForm({ blockId, data }: Props) {
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <TextField
+      <LocaleTextField
         label="Full Name"
-        value={data.fullName}
-        onChange={(e) => update('fullName', e.target.value)}
+        localeValue={data.fullName}
+        onLocaleChange={(v) => updateBlockData(blockId, (d: HeaderBlockData) => { d.fullName = v; })}
         fullWidth
         className="sm:col-span-2"
       />
@@ -31,31 +32,31 @@ export function HeaderBlockForm({ blockId, data }: Props) {
         label="Email"
         type="email"
         value={data.email}
-        onChange={(e) => update('email', e.target.value)}
+        onChange={(e) => updatePlain('email', e.target.value)}
         fullWidth
       />
       <TextField
         label="Phone"
         value={data.phone}
-        onChange={(e) => update('phone', e.target.value)}
+        onChange={(e) => updatePlain('phone', e.target.value)}
         fullWidth
       />
-      <TextField
+      <LocaleTextField
         label="Location"
-        value={data.location}
-        onChange={(e) => update('location', e.target.value)}
+        localeValue={data.location}
+        onLocaleChange={(v) => updateBlockData(blockId, (d: HeaderBlockData) => { d.location = v; })}
         fullWidth
       />
       <TextField
         label="LinkedIn"
         value={data.linkedIn}
-        onChange={(e) => update('linkedIn', e.target.value)}
+        onChange={(e) => updatePlain('linkedIn', e.target.value)}
         fullWidth
       />
       <TextField
         label="Website"
         value={data.website}
-        onChange={(e) => update('website', e.target.value)}
+        onChange={(e) => updatePlain('website', e.target.value)}
         fullWidth
         className="sm:col-span-2"
       />

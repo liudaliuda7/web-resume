@@ -1,11 +1,13 @@
-import { CertificateEntry } from '@/types/blocks';
+import { CertificateEntry, Localizable } from '@/types/blocks';
+import { useLocale } from '@/hooks/useLocale';
 
 interface Props {
-  label: string;
+  label: Localizable<string>;
   entries: CertificateEntry[];
 }
 
 export function CertificatesSection({ label, entries }: Props) {
+  const { t } = useLocale();
   if (entries.length === 0) return null;
 
   return (
@@ -20,20 +22,20 @@ export function CertificatesSection({ label, entries }: Props) {
         color: 'var(--color-primary)',
         fontFamily: 'var(--font-family)',
       }}>
-        {label}
+        {t(label)}
       </h2>
       {entries.map((entry) => (
         <div key={entry.id} style={{ marginBottom: '6px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <strong style={{ fontSize: 'var(--font-body)', color: 'var(--color-text)' }}>
-              {entry.name}
+              {t(entry.name)}
             </strong>
             <span style={{ fontSize: '9.5pt', color: 'var(--color-secondary)' }}>
               {entry.date}
             </span>
           </div>
           <div style={{ fontSize: 'var(--font-body)', color: 'var(--color-secondary)', fontStyle: 'italic' }}>
-            {entry.issuer}
+            {t(entry.issuer)}
             {entry.url && (
               <span style={{ marginLeft: '6px', fontSize: '9pt' }}>{entry.url}</span>
             )}

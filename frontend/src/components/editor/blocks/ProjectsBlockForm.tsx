@@ -2,8 +2,9 @@
 
 import { TextField, Button, IconButton, Paper, Chip } from '@mui/material';
 import { Delete, Add } from '@mui/icons-material';
+import { LocaleTextField } from '../LocaleTextField';
 import { useResumeStore } from '@/store/useResumeStore';
-import { ProjectsBlockData, ProjectEntry } from '@/types/blocks';
+import { ProjectsBlockData } from '@/types/blocks';
 import { useState } from 'react';
 
 interface Props {
@@ -56,10 +57,13 @@ export function ProjectsBlockForm({ blockId, data }: Props) {
             <Delete fontSize="small" />
           </IconButton>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pr-8">
-            <TextField
+            <LocaleTextField
               label="Project Name"
-              value={entry.name}
-              onChange={(e) => updateBlockItem(blockId, entry.id, 'name', e.target.value)}
+              localeValue={entry.name}
+              onLocaleChange={(v) => updateBlockData(blockId, (d: ProjectsBlockData) => {
+                const en = d.entries.find((e) => e.id === entry.id);
+                if (en) en.name = v;
+              })}
               fullWidth
             />
             <TextField
@@ -82,10 +86,13 @@ export function ProjectsBlockForm({ blockId, data }: Props) {
               placeholder="YYYY-MM or Present"
               fullWidth
             />
-            <TextField
+            <LocaleTextField
               label="Description"
-              value={entry.description}
-              onChange={(e) => updateBlockItem(blockId, entry.id, 'description', e.target.value)}
+              localeValue={entry.description}
+              onLocaleChange={(v) => updateBlockData(blockId, (d: ProjectsBlockData) => {
+                const en = d.entries.find((e) => e.id === entry.id);
+                if (en) en.description = v;
+              })}
               fullWidth
               multiline
               rows={2}

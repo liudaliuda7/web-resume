@@ -1,10 +1,15 @@
+import { Localizable } from '@/types/blocks';
+import { useLocale } from '@/hooks/useLocale';
+
 interface Props {
-  label: string;
-  content: string;
+  label: Localizable<string>;
+  content: Localizable<string>;
 }
 
 export function TextSection({ label, content }: Props) {
-  if (!content) return null;
+  const { t } = useLocale();
+  const resolvedContent = t(content);
+  if (!resolvedContent) return null;
 
   return (
     <div style={{ marginBottom: '14px' }}>
@@ -18,10 +23,10 @@ export function TextSection({ label, content }: Props) {
         color: 'var(--color-primary)',
         fontFamily: 'var(--font-family)',
       }}>
-        {label}
+        {t(label)}
       </h2>
       <p style={{ margin: 0, fontSize: 'var(--font-body)', color: 'var(--color-text)', whiteSpace: 'pre-line' }}>
-        {content}
+        {resolvedContent}
       </p>
     </div>
   );
