@@ -14,6 +14,8 @@ import CollaboratorAvatars from '@/components/collaboration/CollaboratorAvatars'
 import InvitationsBadge from '@/components/collaboration/InvitationsBadge';
 import ShareDialog from '@/components/collaboration/ShareDialog';
 import VersionHistoryDrawer from '@/components/version/VersionHistoryDrawer';
+import { OfflineIndicator } from '@/components/pwa/OfflineIndicator';
+import { SyncStatusBadge } from '@/components/pwa/SyncStatusBadge';
 import { keyManager } from '@/lib/crypto/keyManager';
 import { encrypt, decrypt, isEncrypted } from '@/lib/crypto/encryption';
 import { encodeToBase64, decodeFromBase64 } from '@/lib/base64';
@@ -191,6 +193,8 @@ export function Header() {
 
           <CollaboratorAvatars />
           <InvitationsBadge />
+          <OfflineIndicator />
+          <SyncStatusBadge />
 
           {isConnected && myRole && myRole === 'VIEWER' && (
             <Chip label="View Only" size="small" color="warning" variant="outlined" sx={{ ml: 1 }} />

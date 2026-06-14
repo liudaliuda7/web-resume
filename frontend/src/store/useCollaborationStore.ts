@@ -8,6 +8,7 @@ import {
   SessionUser,
   CursorMessage,
 } from '@/types/collaboration';
+import * as operationPipeline from '@/lib/sync/operationPipeline';
 
 interface CollaborationState {
   isConnected: boolean;
@@ -46,10 +47,10 @@ export const useCollaborationStore = create<CollaborationState>((set, get) => ({
       token,
       () => {
         set({ isConnected: true, isConnecting: false });
+        operationPipeline.setWsConnected(true);
 
         wsService.subscribe(`/topic/resume/${resumeId}/operations`, (msg) => {
           const op = msg as OperationMessage;
-          // Advance local Lamport clock to maintain causal ordering
           lamportClock.receive(op.lamportTimestamp);
           if (onRemoteOperation) {
             onRemoteOperation(op);
@@ -76,7 +77,6 @@ export const useCollaborationStore = create<CollaborationState>((set, get) => ({
         wsService.subscribe(`/user/queue/state`, (msg) => {
           const stateMsg = msg as { data: string; role: string; serverLamport?: number };
           set({ myRole: stateMsg.role as 'OWNER' | 'EDITOR' | 'VIEWER' });
-          // Sync Lamport clock with server state on join
           if (stateMsg.serverLamport) {
             lamportClock.sync(stateMsg.serverLamport);
           }
@@ -88,8 +88,6 @@ export const useCollaborationStore = create<CollaborationState>((set, get) => ({
         wsService.subscribe(`/user/queue/errors`, (msg) => {
           const err = msg as { error?: string; type?: string; operationId?: string; serverLamport?: number };
           if (err.type === 'OPERATION_REJECTED') {
-            // A stale write was rejected; sync clock and the local state will eventually converge
-            // via subsequent remote operations or a full state re-fetch
             if (err.serverLamport) {
               lamportClock.sync(err.serverLamport);
             }
@@ -100,12 +98,19 @@ export const useCollaborationStore = create<CollaborationState>((set, get) => ({
 
         wsService.send(`/app/resume/${resumeId}/join`, {});
 
-        operationDebouncer.setSendFn((op) => {
+        const wsSendFn = (op: OperationMessage) => {
           wsService.send(`/app/resume/${resumeId}/operation`, op);
+        };
+
+        operationPipeline.setLiveSender(wsSendFn);
+
+        operationDebouncer.setSendFn((op) => {
+          operationPipeline.dispatch(String(resumeId), op);
         });
       },
       (error) => {
         set({ isConnected: false, isConnecting: false, connectionError: error });
+        operationPipeline.setWsConnected(false);
       }
     );
   },
@@ -118,6 +123,9 @@ export const useCollaborationStore = create<CollaborationState>((set, get) => ({
     }
     wsService.disconnect();
     operationDebouncer.clear();
+    operationPipeline.setWsConnected(false);
+    operationPipeline.setLiveSender(null);
+    operationPipeline.persistLamportClock();
     lamportClock.reset();
     set({
       isConnected: false,
@@ -131,13 +139,13 @@ export const useCollaborationStore = create<CollaborationState>((set, get) => ({
   },
 
   sendOperation: (op: OperationMessage) => {
+    const { resumeId } = get();
+    if (!resumeId) return;
+
     if (op.type === 'UPDATE_FIELD' || op.type === 'UPDATE_ITEM') {
       operationDebouncer.debounce(op);
     } else {
-      const { resumeId } = get();
-      if (resumeId) {
-        wsService.send(`/app/resume/${resumeId}/operation`, op);
-      }
+      operationPipeline.dispatch(String(resumeId), op);
     }
   },
 
