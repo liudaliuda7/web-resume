@@ -38,3 +38,13 @@ graph:
   sync-on-save: true
   k-anonymity-threshold: 5
   max-path-depth: 5
+
+plugin:
+  encryption-key: ${PLUGIN_ENCRYPTION_KEY:default-plugin-key-change-in-production-32bytes!}
+  linkedin:
+    client-id: ${LINKEDIN_CLIENT_ID:}
+    client-secret: ${LINKEDIN_CLIENT_SECRET:}
+    redirect-uri: ${LINKEDIN_REDIRECT_URI:http://localhost:8085/api/plugins/linkedin-submitter/oauth/callback}
+    daily-rate-limit: 100
+  boss-zhipin:
+    hourly-rate-limit: 10

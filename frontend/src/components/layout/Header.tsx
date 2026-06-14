@@ -1,7 +1,7 @@
 'use client';
 
 import { AppBar, Toolbar, Typography, Button, IconButton, Menu, MenuItem, TextField, Snackbar, Alert, Chip } from '@mui/material';
-import { AccountCircle, Save, Add, Share, History, Insights } from '@mui/icons-material';
+import { AccountCircle, Save, Add, Share, History, Insights, Extension } from '@mui/icons-material';
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useResumeStore } from '@/store/useResumeStore';
@@ -170,6 +170,14 @@ export function Header() {
             onClick={() => window.location.href = '/insights'}
           >
             Insights
+          </Button>
+
+          <Button
+            startIcon={<Extension />}
+            size="small"
+            onClick={() => window.location.href = '/plugins'}
+          >
+            Plugins
           </Button>
 
           {currentResumeId && (

@@ -3,6 +3,8 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/config/Neo4jConfig.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/VersionService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/relationship/HeldPositionRelationship.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/dto/PluginResponse.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/config/PluginConfig.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/CollaborationService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/config/TransactionConfig.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/RecoveryRequest.java
@@ -12,6 +14,8 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/controller/AuthController.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/node/SkillNode.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/node/IndustryNode.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/entity/Plugin.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/repository/PluginCredentialRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/exception/GlobalExceptionHandler.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/config/AsyncConfig.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/TranslationCache.java
@@ -23,6 +27,7 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/TranslationGlossary.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/repository/ResumeRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/service/SkillNetworkService.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/repository/PluginExecutionLogRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/ws/OperationMessage.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/controller/GraphController.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/node/ProjectNode.java
@@ -39,6 +44,9 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/node/CompanyNode.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/repository/TranslationGlossaryRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/SyncRequest.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/dto/PluginInstallRequest.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/service/PluginCredentialService.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/dto/PluginExecuteResponse.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/SyncService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/ws/OperationType.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/Resume.java
@@ -51,6 +59,7 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/TemplateResponse.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/repository/TranslationCacheRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/TranslateBlockRequest.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/service/PluginService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/User.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/ResumeBlockService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/repository/ResumeBlockRepository.java
@@ -58,6 +67,7 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/repository/UserRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/RegisterRequest.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/CrdtState.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/entity/UserPlugin.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/ResumeVersion.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/controller/CollaborationController.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/CollaborationSessionManager.java
@@ -74,11 +84,14 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/service/NameNormalizationService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/AtsScoreRequest.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/service/CareerPathService.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/dto/PluginExecuteRequest.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/EncryptionStatusResponse.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/entity/PluginCredential.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/controller/ResumeWebSocketController.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/VersionDetailResponse.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/dto/PeerComparisonResponse.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/config/GraphProperties.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/adapter/PlatformAdapter.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/ResumePermissionService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/repository/PersonNodeRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/service/AnonymizationService.java
@@ -88,11 +101,15 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/TemplateRequest.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/SetupEncryptionRequest.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/repository/SkillNodeRepository.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/adapter/LinkedInAdapter.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/controller/VersionController.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/dto/GraphStatusResponse.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/entity/PluginExecutionLog.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/controller/SyncController.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/security/JwtTokenProvider.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/ws/CursorMessage.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/repository/PluginRepository.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/controller/PluginOAuthController.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/repository/CompanyNodeRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/AuthRequest.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/security/UserDetailsServiceImpl.java
@@ -110,6 +127,7 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/ResumeResponse.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/node/SchoolNode.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/AtsSuggestion.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/repository/UserPluginRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/service/ResumeService.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/entity/ResumeBlock.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/repository/SchoolNodeRepository.java
@@ -117,9 +135,11 @@
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/config/WebSocketEventListener.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/controller/TranslationController.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/config/SecurityConfig.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/controller/PluginController.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/repository/ResumeVersionRepository.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/SyncResponse.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/dto/SyncOperationResult.java
+/Users/tan/web/web-resume/backend/src/main/java/com/webresume/plugin/adapter/BossZhipinAdapter.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/relationship/HasCertificationRelationship.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/graph/node/PersonNode.java
 /Users/tan/web/web-resume/backend/src/main/java/com/webresume/controller/ResumeController.java

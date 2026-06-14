@@ -1,0 +1,14 @@
+{
+  "name": "web-resume-extension",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WebResume browser extension for BOSS直聘 and LinkedIn integration",
+  "scripts": {
+    "build": "tsc && cp src/popup/popup.html dist/popup/ && cp manifest.json dist/",
+    "watch": "tsc --watch"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "@types/chrome": "^0.0.268"
+  }
+}

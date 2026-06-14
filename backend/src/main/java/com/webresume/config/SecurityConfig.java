@@ -37,6 +37,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/test-login", "/api/auth/recover").permitAll()
                 .requestMatchers("/api/health").permitAll()
+                .requestMatchers("/api/plugins/*/oauth/callback").permitAll()
                 .requestMatchers("/h2-console/**", "/ws/**").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().authenticated()

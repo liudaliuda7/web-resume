@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "WebResume Helper",
+  "version": "1.0.0",
+  "description": "WebResume 一键投递助手 - 支持 BOSS 直聘自动填写简历",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": [
+    "https://www.zhipin.com/*",
+    "https://www.linkedin.com/*"
+  ],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://localhost:3000/*"],
+      "js": ["content-scripts/web-resume-bridge.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.zhipin.com/*"],
+      "js": ["content-scripts/boss-zhipin.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
