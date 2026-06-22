@@ -1,13 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Box, Chip, IconButton, Menu, MenuItem, Button, Tooltip, Dialog, DialogTitle, DialogContent, DialogActions, TextField, List, ListItem, ListItemText, ListItemSecondaryAction, LinearProgress } from '@mui/material';
-import { Add, Translate, Delete, MenuBook } from '@mui/icons-material';
+import { Box, Chip, IconButton, Menu, MenuItem, Button, Tooltip, Dialog, DialogTitle, DialogContent, DialogActions, TextField, List, ListItem, ListItemText, ListItemSecondaryAction, LinearProgress, Typography } from '@mui/material';
+import { Add, Translate, Delete, MenuBook, Description } from '@mui/icons-material';
 import { useI18nStore } from '@/store/useI18nStore';
 import { useResumeStore } from '@/store/useResumeStore';
 import { SUPPORTED_LOCALES } from '@/lib/i18n/resolveLocale';
 import { getAiConfig } from '@/lib/pdf/aiParseResume';
 import { v4 as uuidv4 } from 'uuid';
+import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8085/api';
 
@@ -16,6 +18,7 @@ export function LanguageSwitcher() {
   const { setCurrentLocale, addLocale, removeLocale, addGlossaryEntry, removeGlossaryEntry, setTranslating, setTranslationProgress } = useI18nStore();
   const data = useResumeStore((s) => s.data);
   const templateConfig = useResumeStore((s) => s.templateConfig);
+  const { t } = useLocale();
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const [glossaryOpen, setGlossaryOpen] = useState(false);
@@ -185,8 +188,14 @@ export function LanguageSwitcher() {
 
   return (
     <>
-      <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1.5, py: 1, borderBottom: 1, borderColor: 'divider', flexWrap: 'wrap' }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', bgcolor: 'background.paper' }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, px: 1.5, pt: 1.25, pb: 0.5 }}>
+          <Description sx={{ fontSize: 16, color: 'primary.main' }} />
+          <Typography variant="caption" sx={{ fontSize: '0.75rem', color: 'text.primary', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.03em' }}>
+            {t(UI.resumeLanguage)}
+          </Typography>
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1.5, py: 0.75, borderBottom: 1, borderColor: 'divider', flexWrap: 'wrap' }}>
           {availableLocales.map((code) => {
             const locale = SUPPORTED_LOCALES.find((l) => l.code === code);
             const isDefault = code === defaultLocale;
@@ -194,7 +203,7 @@ export function LanguageSwitcher() {
             const chipLabel = locale?.label || code.toUpperCase();
 
             return (
-              <Tooltip key={code} title={isDefault ? 'Source language' : `Switch to ${locale?.labelEn || code}`}>
+              <Tooltip key={code} title={isDefault ? t(UI.sourceLanguage) : t(UI.switchTo(locale?.label || code))}>
                 <Chip
                   label={chipLabel}
                   size="small"
@@ -208,7 +217,7 @@ export function LanguageSwitcher() {
             );
           })}
 
-          <Tooltip title="Add language">
+          <Tooltip title={t(UI.addLanguage)}>
             <IconButton size="small" onClick={(e) => setAnchorEl(e.currentTarget)} disabled={unusedLocales.length === 0}>
               <Add fontSize="small" />
             </IconButton>
@@ -223,12 +232,12 @@ export function LanguageSwitcher() {
           </Menu>
 
           <Box sx={{ ml: 'auto', display: 'flex', gap: 0.5 }}>
-            <Tooltip title="Glossary (locked terms)">
+            <Tooltip title={t(UI.glossary)}>
               <IconButton size="small" onClick={() => setGlossaryOpen(true)}>
                 <MenuBook fontSize="small" />
               </IconButton>
             </Tooltip>
-            <Tooltip title="Translate to current language via LLM">
+            <Tooltip title={t(UI.translate)}>
               <span>
                 <Button
                   size="small"
@@ -238,7 +247,7 @@ export function LanguageSwitcher() {
                   onClick={handleTranslate}
                   sx={{ fontSize: '0.7rem', py: 0.25, minHeight: 0 }}
                 >
-                  {translating ? 'Translating...' : 'Translate'}
+                  {translating ? t(UI.translating) : t(UI.translate)}
                 </Button>
               </span>
             </Tooltip>
@@ -254,12 +263,12 @@ export function LanguageSwitcher() {
 
       {/* Glossary Dialog */}
       <Dialog open={glossaryOpen} onClose={() => setGlossaryOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontSize: '1rem' }}>Term Glossary (Do Not Translate)</DialogTitle>
+        <DialogTitle sx={{ fontSize: '1rem' }}>{t(UI.glossaryTitle)}</DialogTitle>
         <DialogContent>
           <Box sx={{ display: 'flex', gap: 1, mb: 2, mt: 1 }}>
             <TextField
               size="small"
-              placeholder="e.g. Kubernetes, React, Spring Boot"
+              placeholder={t(UI.glossaryPlaceholder)}
               value={newTerm}
               onChange={(e) => setNewTerm(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAddGlossaryTerm()}
@@ -267,7 +276,7 @@ export function LanguageSwitcher() {
               sx={{ '& .MuiInputBase-input': { fontSize: '0.85rem' } }}
             />
             <Button variant="contained" size="small" onClick={handleAddGlossaryTerm} disabled={!newTerm.trim()}>
-              Add
+              {t(UI.add)}
             </Button>
           </Box>
           <List dense>
@@ -284,8 +293,8 @@ export function LanguageSwitcher() {
             {glossary.length === 0 && (
               <ListItem>
                 <ListItemText
-                  primary="No terms added yet"
-                  secondary="Terms added here will not be translated (e.g. technical terms, brand names)"
+                  primary={t(UI.glossaryNoTerms)}
+                  secondary={t(UI.glossaryHint)}
                   slotProps={{
                     primary: { sx: { fontSize: '0.85rem', color: 'text.secondary' } },
                     secondary: { sx: { fontSize: '0.75rem' } },
@@ -296,7 +305,7 @@ export function LanguageSwitcher() {
           </List>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setGlossaryOpen(false)}>Close</Button>
+          <Button onClick={() => setGlossaryOpen(false)}>{t(UI.close)}</Button>
         </DialogActions>
       </Dialog>
     </>

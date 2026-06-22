@@ -8,6 +8,18 @@ import { OperationMessage } from '@/types/collaboration';
 import { migrateResumeData } from '@/lib/migration/migrateResumeData';
 import { useI18nStore } from '@/store/useI18nStore';
 
+// #region debug-point helpers
+const DEBUG_SERVER_URL = 'http://127.0.0.1:7777/event';
+const DEBUG_SESSION_ID = 'pdf-import-content-mismatch';
+function debugLog(hypothesisId: string, location: string, msg: string, data?: any) {
+  fetch(DEBUG_SERVER_URL, {
+    method: 'POST',
+    body: JSON.stringify({ sessionId: DEBUG_SESSION_ID, runId: 'pre', hypothesisId, location, msg: '[DEBUG] ' + msg, data: data ?? {}, ts: Date.now() }),
+    headers: { 'Content-Type': 'application/json' },
+  }).catch(() => {});
+}
+// #endregion
+
 interface ResumeListItem {
   id: number;
   title: string;
@@ -44,6 +56,7 @@ interface ResumeState {
   setColors: (colors: TemplateConfig['colors']) => void;
   setFontFamily: (family: FontFamily) => void;
   setFontSize: (key: 'headingSize' | 'bodySize', value: number) => void;
+  setTypography: (typography: Partial<import('@/lib/typesetting/types').TypographyConfig>) => void;
 
   // Data loading
   setResumeData: (data: ResumeDataAny, id?: number, title?: string, templateId?: number | null) => void;
@@ -282,10 +295,25 @@ export const useResumeStore = create<ResumeState>()(
         state.isDirty = true;
       }),
 
+    setTypography: (typography) =>
+      set((state) => {
+        state.templateConfig.typography = {
+          ...(state.templateConfig.typography || {}),
+          ...typography,
+        } as import('@/lib/typesetting/types').TypographyConfig;
+        state.isDirty = true;
+      }),
+
     setResumeData: (rawData, id, title, templateId) =>
       set((state) => {
+        // #region debug-point B:set-resume-start
+        debugLog('B', 'useResumeStore.ts:setResumeData', 'setResumeData called', { hasVersion: (rawData as any).version, hasBlocks: Array.isArray((rawData as any).blocks), blockCount: (rawData as any).blocks?.length ?? 0 });
+        // #endregion
         const migrated = migrateResumeData(rawData);
         const { templateConfig, ...rest } = migrated;
+        // #region debug-point B:set-resume-migrated
+        debugLog('B', 'useResumeStore.ts:setResumeData', 'Data migrated', { version: migrated.version, defaultLocale: migrated.i18n?.defaultLocale, blockCount: migrated.blocks.length, blockTypes: migrated.blocks.map((b: any) => b.type), blockLabels: migrated.blocks.map((b: any) => b.label) });
+        // #endregion
         state.data = rest as ResumeData;
         state.templateConfig = templateConfig || DEFAULT_TEMPLATE_CONFIG;
         if (id !== undefined) state.currentResumeId = id;

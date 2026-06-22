@@ -2,23 +2,26 @@
 
 import { Box, Typography } from '@mui/material';
 import { useResumeStore } from '@/store/useResumeStore';
+import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 import { LayoutType } from '@/types/template';
 
-const layouts: { type: LayoutType; label: string; description: string }[] = [
-  { type: 'classic', label: 'Classic', description: 'Traditional single-column layout' },
-  { type: 'modern', label: 'Modern', description: 'Colored header band, clean spacing' },
-  { type: 'sidebar', label: 'Sidebar', description: 'Two-column with left sidebar' },
+const layouts: { type: LayoutType; label: typeof UI.designLayout; desc: typeof UI.designLayout }[] = [
+  { type: 'classic', label: UI.layoutClassic, desc: UI.layoutClassicDesc },
+  { type: 'modern', label: UI.layoutModern, desc: UI.layoutModernDesc },
+  { type: 'sidebar', label: UI.layoutSidebar, desc: UI.layoutSidebarDesc },
 ];
 
 export function LayoutSelector() {
   const currentLayout = useResumeStore((s) => s.templateConfig.layout);
   const setLayout = useResumeStore((s) => s.setLayout);
+  const { t } = useLocale();
 
   return (
     <Box>
-      <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>Layout</Typography>
+      <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>{t(UI.designLayout)}</Typography>
       <Box sx={{ display: 'flex', gap: 1 }}>
-        {layouts.map(({ type, label, description }) => (
+        {layouts.map(({ type, label, desc }) => (
           <Box
             key={type}
             onClick={() => setLayout(type)}
@@ -35,7 +38,6 @@ export function LayoutSelector() {
               '&:hover': { borderColor: 'primary.light' },
             }}
           >
-            {/* Mini layout preview */}
             <Box sx={{ mb: 0.5, height: 48, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               {type === 'classic' && (
                 <Box sx={{ width: '80%', height: '100%', display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -57,8 +59,8 @@ export function LayoutSelector() {
                 </Box>
               )}
             </Box>
-            <Typography variant="caption" sx={{ fontWeight: 600, display: 'block' }}>{label}</Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '10px' }}>{description}</Typography>
+            <Typography variant="caption" sx={{ fontWeight: 600, display: 'block' }}>{t(label)}</Typography>
+            <Typography variant="caption" sx={{ color: 'text.secondary', fontSize: '10px' }}>{t(desc)}</Typography>
           </Box>
         ))}
       </Box>

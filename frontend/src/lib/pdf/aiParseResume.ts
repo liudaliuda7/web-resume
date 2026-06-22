@@ -261,13 +261,29 @@ function assignIds(type: string, data: any): any {
   }
 }
 
+const DEBUG_SERVER_URL = 'http://127.0.0.1:7777/event';
+const DEBUG_SESSION_ID = 'pdf-import-content-mismatch';
+function debugLog(hypothesisId: string, location: string, msg: string, data?: any) {
+  fetch(DEBUG_SERVER_URL, {
+    method: 'POST',
+    body: JSON.stringify({ sessionId: DEBUG_SESSION_ID, runId: 'pre', hypothesisId, location, msg: '[DEBUG] ' + msg, data: data ?? {}, ts: Date.now() }),
+    headers: { 'Content-Type': 'application/json' },
+  }).catch(() => {});
+}
+
 export async function parseWithAI(rawText: string): Promise<{
   success: boolean;
   data?: ResumeDataV2;
   error?: string;
 }> {
+  // #region debug-point A:ai-input
+  debugLog('A', 'aiParseResume.ts:parseWithAI', 'AI parse input', { textLength: rawText.length, firstChars: rawText.slice(0, 300) });
+  // #endregion
   const config = getConfig();
   if (!config) {
+    // #region debug-point A:ai-no-config
+    debugLog('A', 'aiParseResume.ts:parseWithAI', 'AI parse not configured', {});
+    // #endregion
     return { success: false, error: 'AI parsing not configured' };
   }
 
@@ -321,6 +337,10 @@ export async function parseWithAI(rawText: string): Promise<{
     }
 
     const blocks = assignBlockMetadata(parsed.blocks);
+
+    // #region debug-point A:ai-output
+    debugLog('A', 'aiParseResume.ts:parseWithAI', 'AI parse output', { blockCount: blocks.length, blockTypes: blocks.map((b: any) => b.type), blockLabels: blocks.map((b: any) => b.label), firstBlockData: JSON.stringify(blocks[0]?.data).slice(0, 500) });
+    // #endregion
 
     return {
       success: true,

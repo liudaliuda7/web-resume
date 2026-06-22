@@ -4,6 +4,8 @@ import { TextField } from '@mui/material';
 import { LocaleTextField } from '../LocaleTextField';
 import { useResumeStore } from '@/store/useResumeStore';
 import { HeaderBlockData } from '@/types/blocks';
+import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 
 interface Props {
   blockId: string;
@@ -12,6 +14,7 @@ interface Props {
 
 export function HeaderBlockForm({ blockId, data }: Props) {
   const updateBlockData = useResumeStore((s) => s.updateBlockData);
+  const { t } = useLocale();
 
   const updatePlain = (field: 'email' | 'phone' | 'linkedIn' | 'website', value: string) => {
     updateBlockData(blockId, (d: HeaderBlockData) => {
@@ -22,39 +25,39 @@ export function HeaderBlockForm({ blockId, data }: Props) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <LocaleTextField
-        label="Full Name"
+        label={t(UI.fieldFullName)}
         localeValue={data.fullName}
         onLocaleChange={(v) => updateBlockData(blockId, (d: HeaderBlockData) => { d.fullName = v; })}
         fullWidth
         className="sm:col-span-2"
       />
       <TextField
-        label="Email"
+        label={t(UI.fieldEmail)}
         type="email"
         value={data.email}
         onChange={(e) => updatePlain('email', e.target.value)}
         fullWidth
       />
       <TextField
-        label="Phone"
+        label={t(UI.fieldPhone)}
         value={data.phone}
         onChange={(e) => updatePlain('phone', e.target.value)}
         fullWidth
       />
       <LocaleTextField
-        label="Location"
+        label={t(UI.fieldLocation)}
         localeValue={data.location}
         onLocaleChange={(v) => updateBlockData(blockId, (d: HeaderBlockData) => { d.location = v; })}
         fullWidth
       />
       <TextField
-        label="LinkedIn"
+        label={t(UI.fieldLinkedIn)}
         value={data.linkedIn}
         onChange={(e) => updatePlain('linkedIn', e.target.value)}
         fullWidth
       />
       <TextField
-        label="Website"
+        label={t(UI.fieldWebsite)}
         value={data.website}
         onChange={(e) => updatePlain('website', e.target.value)}
         fullWidth

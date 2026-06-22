@@ -24,4 +24,14 @@ body {
     margin: 0;
     padding: 15mm;
   }
+
+  .a4-page-slot {
+    box-shadow: none !important;
+    margin: 0 !important;
+    page-break-after: always;
+  }
+
+  .a4-page-slot:last-child {
+    page-break-after: avoid;
+  }
 }

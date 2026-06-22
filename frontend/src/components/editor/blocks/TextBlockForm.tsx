@@ -3,6 +3,8 @@
 import { LocaleTextField } from '../LocaleTextField';
 import { useResumeStore } from '@/store/useResumeStore';
 import { TextBlockData } from '@/types/blocks';
+import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 
 interface Props {
   blockId: string;
@@ -11,6 +13,7 @@ interface Props {
 
 export function TextBlockForm({ blockId, data }: Props) {
   const updateBlockData = useResumeStore((s) => s.updateBlockData);
+  const { t } = useLocale();
 
   return (
     <LocaleTextField
@@ -19,7 +22,7 @@ export function TextBlockForm({ blockId, data }: Props) {
       fullWidth
       multiline
       rows={4}
-      placeholder="Enter text content..."
+      placeholder={t(UI.placeholderTextContent)}
     />
   );
 }

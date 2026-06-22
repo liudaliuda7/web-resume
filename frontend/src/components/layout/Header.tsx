@@ -19,6 +19,10 @@ import { SyncStatusBadge } from '@/components/pwa/SyncStatusBadge';
 import { keyManager } from '@/lib/crypto/keyManager';
 import { encrypt, decrypt, isEncrypted } from '@/lib/crypto/encryption';
 import { encodeToBase64, decodeFromBase64 } from '@/lib/base64';
+import { LocaleDropdown } from '@/components/common/LocaleDropdown';
+import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
+import { useI18nStore } from '@/store/useI18nStore';
 
 function parseTemplateFromApi(t: any): TemplateConfig {
   return {
@@ -37,6 +41,7 @@ export function Header() {
   const [shareOpen, setShareOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({ open: false, message: '', severity: 'success' });
+  const { t } = useLocale();
 
   useEffect(() => {
     if (currentResumeId) {
@@ -85,10 +90,10 @@ export function Header() {
         setResumeData({ ...data, templateConfig }, res.data.id, title, savedTemplateId);
       }
       markClean();
-      setSnackbar({ open: true, message: 'Saved successfully', severity: 'success' });
+      setSnackbar({ open: true, message: t(UI.savedSuccess), severity: 'success' });
       loadResumeList();
     } catch (err: any) {
-      const message = err?.response?.data?.message || err?.message || 'Failed to save';
+      const message = err?.response?.data?.message || err?.message || t(UI.failedToSave);
       setSnackbar({ open: true, message, severity: 'error' });
     } finally {
       setSaving(false);
@@ -123,7 +128,7 @@ export function Header() {
       }
       setResumeData({ ...pureData, templateConfig: config }, res.data.id, res.data.title, loadedTemplateId);
     } catch {
-      setSnackbar({ open: true, message: 'Failed to load resume', severity: 'error' });
+      setSnackbar({ open: true, message: t(UI.failedToLoad), severity: 'error' });
     }
   };
 
@@ -136,11 +141,11 @@ export function Header() {
       <AppBar position="static" color="default" elevation={1} className="bg-white">
         <Toolbar className="gap-2">
           <Typography variant="h6" className="font-bold text-primary mr-2" sx={{ color: 'primary.main' }}>
-            ResumeBuilder
+            {t(UI.appName)}
           </Typography>
           <TextField
             size="small"
-            value={title}
+            value={title === 'Untitled Resume' ? t(UI.untitledResume) : title}
             onChange={(e) => setTitle(e.target.value)}
             variant="standard"
             className="w-48"
@@ -150,7 +155,7 @@ export function Header() {
             size="small"
             onClick={handleNew}
           >
-            New
+            {t(UI.newResume)}
           </Button>
           <Button
             startIcon={<Save />}
@@ -159,7 +164,7 @@ export function Header() {
             onClick={handleSave}
             disabled={saving || !isDirty}
           >
-            {saving ? 'Saving...' : 'Save'}
+            {saving ? t(UI.saving) : t(UI.save)}
           </Button>
           <PdfExportButton />
           <PdfImportButton />
@@ -169,7 +174,7 @@ export function Header() {
             size="small"
             onClick={() => window.location.href = '/insights'}
           >
-            Insights
+            {t(UI.insights)}
           </Button>
 
           <Button
@@ -177,7 +182,7 @@ export function Header() {
             size="small"
             onClick={() => window.location.href = '/plugins'}
           >
-            Plugins
+            {t(UI.plugins)}
           </Button>
 
           {currentResumeId && (
@@ -187,14 +192,14 @@ export function Header() {
                 size="small"
                 onClick={() => setShareOpen(true)}
               >
-                Share
+                {t(UI.share)}
               </Button>
               <Button
                 startIcon={<History />}
                 size="small"
                 onClick={() => setHistoryOpen(true)}
               >
-                History
+                {t(UI.history)}
               </Button>
             </>
           )}
@@ -204,13 +209,15 @@ export function Header() {
           <OfflineIndicator />
           <SyncStatusBadge />
 
+          <LocaleDropdown />
+
           {isConnected && myRole && myRole === 'VIEWER' && (
-            <Chip label="View Only" size="small" color="warning" variant="outlined" sx={{ ml: 1 }} />
+            <Chip label={t(UI.viewOnly)} size="small" color="warning" variant="outlined" sx={{ ml: 1 }} />
           )}
 
           {resumeList.length > 0 && (
             <Button size="small" onClick={(e) => setAnchorEl(e.currentTarget)}>
-              My Resumes ({resumeList.length})
+              {t(UI.myResumes(resumeList.length))}
             </Button>
           )}
 

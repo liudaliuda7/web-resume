@@ -118,3 +118,14 @@ export const BLOCK_TYPE_DEFAULTS: Record<BlockType, { label: string; icon: strin
   projects: { label: 'Projects', icon: 'Code' },
   certificates: { label: 'Certificates', icon: 'WorkspacePremium' },
 };
+
+/** Localizable labels for block types — used for UI translation fallback */
+export const BLOCK_TYPE_LABELS: Record<BlockType, Localizable<string>> = {
+  header: { zh: '头部信息', en: 'Header' },
+  text: { zh: '个人总结', en: 'Professional Summary' },
+  timeline: { zh: '工作经历', en: 'Work Experience' },
+  tagCloud: { zh: '技能', en: 'Skills' },
+  list: { zh: '列表', en: 'List' },
+  projects: { zh: '项目', en: 'Projects' },
+  certificates: { zh: '证书', en: 'Certificates' },
+};

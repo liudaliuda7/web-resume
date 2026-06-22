@@ -3,8 +3,9 @@
 import { Box, Typography, Switch } from '@mui/material';
 import { DragHandle } from '@mui/icons-material';
 import { useResumeStore } from '@/store/useResumeStore';
-import { ResumeBlock } from '@/types/blocks';
+import { ResumeBlock, Localizable, BLOCK_TYPE_LABELS } from '@/types/blocks';
 import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 import {
   DndContext,
   closestCenter,
@@ -22,9 +23,14 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
+function getBlockLabel(block: ResumeBlock, t: (v: Localizable) => string): string {
+  if (typeof block.label !== 'string') return t(block.label);
+  return t(BLOCK_TYPE_LABELS[block.type] || block.label);
+}
+
 function SortableItem({ block, onToggle }: { block: ResumeBlock; onToggle: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: block.id });
-  const { t } = useLocale();
+  const { t, tContent } = useLocale();
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -51,7 +57,7 @@ function SortableItem({ block, onToggle }: { block: ResumeBlock; onToggle: () =>
         <DragHandle fontSize="small" />
       </Box>
       <Typography variant="body2" sx={{ flex: 1, fontSize: '0.8rem' }}>
-        {t(block.label)}
+        {getBlockLabel(block, tContent)}
       </Typography>
       <Switch
         size="small"
@@ -66,6 +72,7 @@ export function SectionOrderPanel() {
   const blocks = useResumeStore((s) => s.data.blocks);
   const updateBlockMeta = useResumeStore((s) => s.updateBlockMeta);
   const reorderBlocks = useResumeStore((s) => s.reorderBlocks);
+  const { t } = useLocale();
 
   const sortedBlocks = [...blocks]
     .filter((b) => b.type !== 'header')
@@ -87,7 +94,7 @@ export function SectionOrderPanel() {
 
   return (
     <Box>
-      <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>Section Order</Typography>
+      <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>{t(UI.designSectionOrder)}</Typography>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
         <SortableContext items={sortedBlocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
           {sortedBlocks.map((block) => (

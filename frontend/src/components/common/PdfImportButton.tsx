@@ -8,6 +8,8 @@ import { ResumeDataV1, ResumeDataAny } from '@/types/resume';
 import { TemplateConfig } from '@/types/template';
 import { setAiConfig, getAiConfig, isAiParseAvailable, AIProvider, getDefaultConfig } from '@/lib/pdf/aiParseResume';
 import { ImportLoadingOverlay } from './ImportLoadingOverlay';
+import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 import api from '@/lib/api';
 
 export function PdfImportButton() {
@@ -26,6 +28,7 @@ export function PdfImportButton() {
     message: string;
     severity: 'success' | 'warning' | 'error';
   }>({ open: false, message: '', severity: 'success' });
+  const { t } = useLocale();
 
   useEffect(() => {
     const config = getAiConfig();
@@ -162,7 +165,7 @@ export function PdfImportButton() {
         onClick={() => inputRef.current?.click()}
         disabled={importing}
       >
-        {importing ? 'Importing...' : 'Import PDF'}
+        {importing ? t(UI.importing) : t(UI.importPdf)}
       </Button>
       <Tooltip title={isAiParseAvailable() ? 'AI 解析已配置 ✓' : '配置 AI API Key 可提升解析准确率'}>
         <Button

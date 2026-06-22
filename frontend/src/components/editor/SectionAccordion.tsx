@@ -14,7 +14,7 @@ interface SectionAccordionProps {
 }
 
 export function SectionAccordion({ title, titleContent, defaultExpanded = false, actions, children }: SectionAccordionProps) {
-  const { t } = useLocale();
+  const { tContent } = useLocale();
 
   return (
     <Accordion defaultExpanded={defaultExpanded} className="mb-3">
@@ -22,7 +22,7 @@ export function SectionAccordion({ title, titleContent, defaultExpanded = false,
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', pr: 1 }}>
           {titleContent || (
             <Typography variant="subtitle1" className="font-semibold">
-              {t(title)}
+              {tContent(title)}
             </Typography>
           )}
           {actions && <Box onClick={(e) => e.stopPropagation()}>{actions}</Box>}

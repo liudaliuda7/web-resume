@@ -7,8 +7,8 @@ interface Props {
 }
 
 export function TextSection({ label, content }: Props) {
-  const { t } = useLocale();
-  const resolvedContent = t(content);
+  const { tContent } = useLocale();
+  const resolvedContent = tContent(content);
   if (!resolvedContent) return null;
 
   return (
@@ -23,7 +23,7 @@ export function TextSection({ label, content }: Props) {
         color: 'var(--color-primary)',
         fontFamily: 'var(--font-family)',
       }}>
-        {t(label)}
+        {tContent(label)}
       </h2>
       <p style={{ margin: 0, fontSize: 'var(--font-body)', color: 'var(--color-text)', whiteSpace: 'pre-line' }}>
         {resolvedContent}

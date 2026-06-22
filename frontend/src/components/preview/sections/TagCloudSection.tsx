@@ -7,7 +7,7 @@ interface Props {
 }
 
 export function TagCloudSection({ label, categories }: Props) {
-  const { t } = useLocale();
+  const { tContent } = useLocale();
   if (categories.length === 0) return null;
 
   return (
@@ -22,11 +22,11 @@ export function TagCloudSection({ label, categories }: Props) {
         color: 'var(--color-primary)',
         fontFamily: 'var(--font-family)',
       }}>
-        {t(label)}
+        {tContent(label)}
       </h2>
       {categories.map((cat) => (
         <div key={cat.id} style={{ marginBottom: '4px', fontSize: 'var(--font-body)', color: 'var(--color-text)' }}>
-          {t(cat.category) && <strong>{t(cat.category)}: </strong>}
+          {tContent(cat.category) && <strong>{tContent(cat.category)}: </strong>}
           {cat.items.join(', ')}
         </div>
       ))}

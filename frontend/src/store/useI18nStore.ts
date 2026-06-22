@@ -9,13 +9,15 @@ export interface GlossaryEntry {
 }
 
 interface I18nState {
-  currentLocale: string;
+  uiLocale: string;          // UI interface language (buttons, labels, etc.)
+  currentLocale: string;     // Resume content language
   defaultLocale: string;
   availableLocales: string[];
   glossary: GlossaryEntry[];
   translating: boolean;
   translationProgress: number;
 
+  setUiLocale: (locale: string) => void;
   setCurrentLocale: (locale: string) => void;
   setDefaultLocale: (locale: string) => void;
   addLocale: (locale: string) => void;
@@ -31,12 +33,16 @@ interface I18nState {
 
 export const useI18nStore = create<I18nState>()(
   immer((set) => ({
+    uiLocale: 'zh',
     currentLocale: 'zh',
     defaultLocale: 'zh',
-    availableLocales: ['zh'],
+    availableLocales: ['zh', 'en'],
     glossary: [],
     translating: false,
     translationProgress: 0,
+
+    setUiLocale: (locale) =>
+      set((state) => { state.uiLocale = locale; }),
 
     setCurrentLocale: (locale) =>
       set((state) => { state.currentLocale = locale; }),

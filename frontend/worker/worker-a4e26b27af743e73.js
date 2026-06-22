@@ -1,0 +1,1 @@
+!function(){"use strict";let t=self;async function e(){for(let e of(await t.clients.matchAll({type:"window"})))e.postMessage({type:"TRIGGER_SYNC"})}t.addEventListener("sync",t=>{"sync-operations"===t.tag&&t.waitUntil(e())}),t.addEventListener("message",t=>{var n;(null===(n=t.data)||void 0===n?void 0:n.type)==="SYNC_NOW"&&e()})}();

@@ -1,3 +1,5 @@
+import { TypographyConfig, DEFAULT_TYPOGRAPHY } from '@/lib/typesetting/types';
+
 export type LayoutType = 'classic' | 'modern' | 'sidebar';
 
 export type FontFamily =
@@ -22,6 +24,7 @@ export interface TemplateConfig {
     headingSize: number;
     bodySize: number;
   };
+  typography?: TypographyConfig;
 }
 
 export const DEFAULT_TEMPLATE_CONFIG: TemplateConfig = {

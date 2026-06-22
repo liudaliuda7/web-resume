@@ -1,8 +1,8 @@
 'use client';
 
 import { useRef, useEffect, useState } from 'react';
-import { ResumeTemplate } from './ResumeTemplate';
 import { useLocale } from '@/hooks/useLocale';
+import { PaginatedPreview } from './PaginatedPreview';
 
 export function PreviewPanel() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -13,7 +13,7 @@ export function PreviewPanel() {
     const updateScale = () => {
       if (!containerRef.current) return;
       const containerWidth = containerRef.current.clientWidth - 32;
-      const pageWidth = 794; // A4 width at 96dpi
+      const pageWidth = 794;
       setScale(Math.min(1, Math.max(0.5, containerWidth / pageWidth)));
     };
 
@@ -28,15 +28,13 @@ export function PreviewPanel() {
       <div
         id="resume-preview"
         dir={dir}
-        className="a4-page shadow-lg"
         style={{
           transform: `scale(${scale})`,
           transformOrigin: 'top center',
           width: 794,
-          minHeight: 1123,
         }}
       >
-        <ResumeTemplate />
+        <PaginatedPreview />
       </div>
     </div>
   );

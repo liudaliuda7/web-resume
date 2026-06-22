@@ -7,17 +7,24 @@ import { useResumeStore } from '@/store/useResumeStore';
 import { TimelineBlockData, TimelineEntry } from '@/types/blocks';
 import { setLocaleValue } from '@/lib/i18n/resolveLocale';
 import { useI18nStore } from '@/store/useI18nStore';
+import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 
 interface Props {
   blockId: string;
   data: TimelineBlockData;
 }
 
-const VARIANT_LABELS: Record<string, { title: string; subtitle: string; meta?: string }> = {
-  work: { title: 'Position', subtitle: 'Company' },
-  education: { title: 'Degree / Field', subtitle: 'Institution', meta: 'GPA' },
-  generic: { title: 'Title', subtitle: 'Organization' },
-};
+function getVariantLabels(variant: string, t: (v: import('@/types/blocks').Localizable) => string) {
+  switch (variant) {
+    case 'work':
+      return { title: t(UI.fieldPosition), subtitle: t(UI.fieldCompany) };
+    case 'education':
+      return { title: t(UI.fieldDegree), subtitle: t(UI.fieldInstitution), meta: t(UI.fieldGpa) };
+    default:
+      return { title: t(UI.fieldTitle), subtitle: t(UI.fieldOrganization) };
+  }
+}
 
 export function TimelineBlockForm({ blockId, data }: Props) {
   const addBlockItem = useResumeStore((s) => s.addBlockItem);
@@ -25,8 +32,9 @@ export function TimelineBlockForm({ blockId, data }: Props) {
   const updateBlockItem = useResumeStore((s) => s.updateBlockItem);
   const updateBlockData = useResumeStore((s) => s.updateBlockData);
   const currentLocale = useI18nStore((s) => s.currentLocale);
+  const { t } = useLocale();
 
-  const labels = VARIANT_LABELS[data.variant] || VARIANT_LABELS.generic;
+  const labels = getVariantLabels(data.variant, t);
 
   const updateLocaleField = (entryId: string, field: 'title' | 'subtitle' | 'description', value: string) => {
     updateBlockData(blockId, (d: TimelineBlockData) => {
@@ -69,17 +77,17 @@ export function TimelineBlockForm({ blockId, data }: Props) {
               fullWidth
             />
             <TextField
-              label="Start Date"
+              label={t(UI.fieldStartDate)}
               value={entry.startDate}
               onChange={(e) => updateBlockItem(blockId, entry.id, 'startDate', e.target.value)}
               placeholder="YYYY-MM"
               fullWidth
             />
             <TextField
-              label="End Date"
+              label={t(UI.fieldEndDate)}
               value={entry.endDate}
               onChange={(e) => updateBlockItem(blockId, entry.id, 'endDate', e.target.value)}
-              placeholder="YYYY-MM or Present"
+              placeholder="YYYY-MM"
               fullWidth
             />
             {labels.meta && (
@@ -91,7 +99,7 @@ export function TimelineBlockForm({ blockId, data }: Props) {
               />
             )}
             <LocaleTextField
-              label="Description"
+              label={t(UI.fieldDescription)}
               localeValue={entry.description}
               onLocaleChange={(v) => updateBlockData(blockId, (d: TimelineBlockData) => {
                 const e = d.entries.find((en) => en.id === entry.id);
@@ -101,13 +109,13 @@ export function TimelineBlockForm({ blockId, data }: Props) {
               multiline
               rows={3}
               className="sm:col-span-2"
-              helperText="One bullet point per line"
+              helperText={t(UI.fieldDescription)}
             />
           </div>
         </Paper>
       ))}
       <Button startIcon={<Add />} onClick={() => addBlockItem(blockId)} variant="outlined" size="small">
-        Add Entry
+        {t(UI.addEntry)}
       </Button>
     </div>
   );

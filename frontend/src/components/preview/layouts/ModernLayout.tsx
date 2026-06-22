@@ -3,6 +3,7 @@ import { TemplateConfig } from '@/types/template';
 import { HeaderBlockData } from '@/types/blocks';
 import { BlockRenderer } from '../BlockRenderer';
 import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 
 export interface LayoutProps {
   data: ResumeData;
@@ -10,7 +11,7 @@ export interface LayoutProps {
 }
 
 export function ModernLayout({ data, config }: LayoutProps) {
-  const { t, dir } = useLocale();
+  const { t, tContent, dir } = useLocale();
   const isRtl = dir === 'rtl';
 
   const cssVars = {
@@ -28,7 +29,7 @@ export function ModernLayout({ data, config }: LayoutProps) {
   const contactItems = [
     headerData.email,
     headerData.phone,
-    t(headerData.location),
+    tContent(headerData.location),
     headerData.linkedIn,
     headerData.website,
   ].filter(Boolean);
@@ -62,7 +63,7 @@ export function ModernLayout({ data, config }: LayoutProps) {
           letterSpacing: '0.5px',
           textAlign: isRtl ? 'right' : 'left',
         }}>
-          {t(headerData.fullName) || 'Your Name'}
+          {tContent(headerData.fullName) || t(UI.placeholderYourName)}
         </h1>
         <div style={{
           fontSize: '9.5pt',

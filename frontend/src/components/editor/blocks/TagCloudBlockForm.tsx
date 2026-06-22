@@ -5,6 +5,8 @@ import { Delete, Add } from '@mui/icons-material';
 import { LocaleTextField } from '../LocaleTextField';
 import { useResumeStore } from '@/store/useResumeStore';
 import { TagCloudBlockData } from '@/types/blocks';
+import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 import { useState } from 'react';
 
 interface Props {
@@ -16,6 +18,7 @@ export function TagCloudBlockForm({ blockId, data }: Props) {
   const addBlockItem = useResumeStore((s) => s.addBlockItem);
   const removeBlockItem = useResumeStore((s) => s.removeBlockItem);
   const updateBlockData = useResumeStore((s) => s.updateBlockData);
+  const { t } = useLocale();
   const [inputValues, setInputValues] = useState<Record<string, string>>({});
 
   const handleKeyDown = (categoryId: string, e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -57,17 +60,16 @@ export function TagCloudBlockForm({ blockId, data }: Props) {
           </IconButton>
           <div className="flex flex-col gap-3 pr-8">
             <LocaleTextField
-              label="Category"
+              label={t(UI.fieldCategory)}
               localeValue={cat.category}
               onLocaleChange={(v) => updateBlockData(blockId, (d: TagCloudBlockData) => {
                 const c = d.categories.find((c2) => c2.id === cat.id);
                 if (c) c.category = v;
               })}
               fullWidth
-              placeholder="e.g., Programming Languages"
             />
             <TextField
-              label="Add skill (press Enter)"
+              label={t(UI.addSkillPlaceholder)}
               value={inputValues[cat.id] || ''}
               onChange={(e) => setInputValues((prev) => ({ ...prev, [cat.id]: e.target.value }))}
               onKeyDown={(e) => handleKeyDown(cat.id, e as any)}
@@ -87,7 +89,7 @@ export function TagCloudBlockForm({ blockId, data }: Props) {
         </Paper>
       ))}
       <Button startIcon={<Add />} onClick={() => addBlockItem(blockId)} variant="outlined" size="small">
-        Add Category
+        {t(UI.addCategory)}
       </Button>
     </div>
   );

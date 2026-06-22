@@ -2,10 +2,14 @@
 
 import { Button, Menu, MenuItem } from '@mui/material';
 import { PictureAsPdf } from '@mui/icons-material';
-import { exportResumeToPdf } from '@/lib/pdf/exportPdf';
+import { exportResumeToPdfV2 } from '@/lib/pdf/exportPdfV2';
 import { useResumeStore } from '@/store/useResumeStore';
+import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 import { useI18nStore } from '@/store/useI18nStore';
 import { SUPPORTED_LOCALES } from '@/lib/i18n/resolveLocale';
+import { usePagination } from '@/hooks/usePagination';
+import { DEFAULT_TYPOGRAPHY } from '@/lib/typesetting/types';
 import { useState } from 'react';
 
 export function PdfExportButton() {
@@ -16,6 +20,9 @@ export function PdfExportButton() {
   const setCurrentLocale = useI18nStore((s) => s.setCurrentLocale);
   const [exporting, setExporting] = useState(false);
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+  const { t } = useLocale();
+
+  const { paginationResult } = usePagination(data.blocks, templateConfig, DEFAULT_TYPOGRAPHY);
 
   const handleExport = async (locale?: string) => {
     setAnchorEl(null);
@@ -28,7 +35,14 @@ export function PdfExportButton() {
         await new Promise((r) => setTimeout(r, 100));
       }
       const json = JSON.stringify({ ...data, templateConfig });
-      await exportResumeToPdf(title || 'resume', json, exportLocale);
+      await exportResumeToPdfV2({
+        fileName: title || 'resume',
+        paginationResult,
+        config: templateConfig,
+        typography: DEFAULT_TYPOGRAPHY,
+        resumeData: json,
+        locale: exportLocale,
+      });
       if (exportLocale !== prevLocale) {
         setCurrentLocale(prevLocale);
       }
@@ -55,7 +69,7 @@ export function PdfExportButton() {
         onClick={handleClick}
         disabled={exporting}
       >
-        {exporting ? 'Exporting...' : 'Export PDF'}
+        {exporting ? t(UI.exporting) : t(UI.exportPdf)}
       </Button>
       <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={() => setAnchorEl(null)}>
         {availableLocales.map((code) => {

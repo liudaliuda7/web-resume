@@ -1,4 +1,6 @@
 import { Education } from '@/types/resume';
+import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 
 interface Props {
   items: Education[];
@@ -6,6 +8,7 @@ interface Props {
 }
 
 export function EducationSection({ items, sectionStyle }: Props) {
+  const { t } = useLocale();
   if (items.length === 0) return null;
 
   return (
@@ -20,7 +23,7 @@ export function EducationSection({ items, sectionStyle }: Props) {
         color: 'var(--color-primary)',
         fontFamily: 'var(--font-family)',
       }}>
-        Education
+        {t(UI.sectionEducation)}
       </h2>
       {items.map((edu) => (
         <div key={edu.id} style={{ marginBottom: '8px' }}>
@@ -29,11 +32,11 @@ export function EducationSection({ items, sectionStyle }: Props) {
               {edu.degree}{edu.field ? ` in ${edu.field}` : ''}
             </strong>
             <span style={{ fontSize: '9.5pt', color: 'var(--color-secondary)' }}>
-              {edu.startDate} - {edu.endDate || 'Present'}
+              {edu.startDate} - {edu.endDate || t(UI.presentDate)}
             </span>
           </div>
           <div style={{ fontSize: 'var(--font-body)', color: 'var(--color-secondary)' }}>
-            {edu.institution || 'Institution'}
+            {edu.institution || t(UI.fieldInstitution)}
             {edu.gpa && <span> | GPA: {edu.gpa}</span>}
           </div>
         </div>

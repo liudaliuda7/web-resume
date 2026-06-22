@@ -42,7 +42,9 @@ public class ResumeBlockService {
 
                 JsonNode labelNode = blockNode.path("label");
                 if (labelNode.isObject()) {
-                    entity.setLabel(labelNode.fields().hasNext() ? labelNode.fields().next().getValue().asText("") : "");
+                    // Store full locale map as serialized JSON so buildBlockNode
+                    // can reconstruct the Localizable object later.
+                    entity.setLabel(objectMapper.writeValueAsString(labelNode));
                 } else {
                     entity.setLabel(labelNode.asText(""));
                 }
@@ -134,7 +136,24 @@ public class ResumeBlockService {
         ObjectNode blockNode = objectMapper.createObjectNode();
         blockNode.put("id", block.getBlockId());
         blockNode.put("type", block.getType());
-        blockNode.put("label", block.getLabel());
+
+        // Try to restore locale-map label stored as JSON string by syncBlocksFromJson
+        String labelStr = block.getLabel();
+        if (labelStr != null && labelStr.startsWith("{")) {
+            try {
+                JsonNode parsed = objectMapper.readTree(labelStr);
+                if (parsed.isObject() && !parsed.isNull()) {
+                    blockNode.set("label", parsed);
+                } else {
+                    blockNode.put("label", labelStr);
+                }
+            } catch (Exception e) {
+                blockNode.put("label", labelStr);
+            }
+        } else {
+            blockNode.put("label", labelStr != null ? labelStr : "");
+        }
+
         if (block.getIcon() != null) {
             blockNode.put("icon", block.getIcon());
         }

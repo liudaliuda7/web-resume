@@ -7,7 +7,7 @@ interface Props {
 }
 
 export function ListSection({ label, items }: Props) {
-  const { t } = useLocale();
+  const { tContent } = useLocale();
   if (items.length === 0) return null;
 
   return (
@@ -22,11 +22,11 @@ export function ListSection({ label, items }: Props) {
         color: 'var(--color-primary)',
         fontFamily: 'var(--font-family)',
       }}>
-        {t(label)}
+        {tContent(label)}
       </h2>
       <ul style={{ margin: 0, paddingLeft: '18px', fontSize: 'var(--font-body)', color: 'var(--color-text)' }}>
         {items.map((item) => (
-          <li key={item.id} style={{ marginBottom: '3px' }}>{t(item.text)}</li>
+          <li key={item.id} style={{ marginBottom: '3px' }}>{tContent(item.text)}</li>
         ))}
       </ul>
     </div>

@@ -1,5 +1,6 @@
 import { TimelineEntry, Localizable } from '@/types/blocks';
 import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 
 interface Props {
   label: Localizable<string>;
@@ -8,7 +9,7 @@ interface Props {
 }
 
 export function TimelineSection({ label, entries, variant }: Props) {
-  const { t } = useLocale();
+  const { t, tContent } = useLocale();
   if (entries.length === 0) return null;
 
   return (
@@ -23,25 +24,25 @@ export function TimelineSection({ label, entries, variant }: Props) {
         color: 'var(--color-primary)',
         fontFamily: 'var(--font-family)',
       }}>
-        {t(label)}
+        {tContent(label)}
       </h2>
       {entries.map((entry) => (
         <div key={entry.id} style={{ marginBottom: '10px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <strong style={{ fontSize: 'var(--font-body)', color: 'var(--color-text)' }}>
-              {t(entry.title) || 'Title'}
+              {tContent(entry.title) || t(UI.defaultTitle)}
             </strong>
             <span style={{ fontSize: '9.5pt', color: 'var(--color-secondary)' }}>
-              {entry.startDate} - {entry.endDate || 'Present'}
+              {entry.startDate} - {entry.endDate || t(UI.presentDate)}
             </span>
           </div>
           <div style={{ fontSize: 'var(--font-body)', color: 'var(--color-secondary)', fontStyle: 'italic' }}>
-            {t(entry.subtitle) || 'Organization'}
+            {tContent(entry.subtitle) || t(UI.defaultOrganization)}
             {entry.meta && <span> &mdash; {entry.meta}</span>}
           </div>
-          {t(entry.description) && (
+          {tContent(entry.description) && (
             <ul style={{ margin: '4px 0 0 0', paddingLeft: '18px', fontSize: 'var(--font-body)', color: 'var(--color-text)' }}>
-              {t(entry.description).split('\n').filter(Boolean).map((line: string, i: number) => (
+              {tContent(entry.description).split('\n').filter(Boolean).map((line: string, i: number) => (
                 <li key={i} style={{ marginBottom: '2px' }}>{line}</li>
               ))}
             </ul>

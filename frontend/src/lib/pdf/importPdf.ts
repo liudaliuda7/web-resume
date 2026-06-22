@@ -1,4 +1,5 @@
 import { ResumeDataV1, ResumeDataAny, WorkExperience, Education, Skill } from '@/types/resume';
+import { ProjectEntry } from '@/types/blocks';
 import { v4 as uuidv4 } from 'uuid';
 import Tesseract from 'tesseract.js';
 import { parseWithAI, isAiParseAvailable } from './aiParseResume';
@@ -7,6 +8,33 @@ import { decrypt, isEncrypted } from '@/lib/crypto/encryption';
 
 const RESUME_MARKER_BEGIN = '___RESUME_DATA_BEGIN___';
 const RESUME_MARKER_END = '___RESUME_DATA_END___';
+
+// #region debug-point helpers
+const DEBUG_SERVER_URL = 'http://127.0.0.1:7777/event';
+const DEBUG_SESSION_ID = 'pdf-import-content-mismatch';
+function debugLog(hypothesisId: string, location: string, msg: string, data?: any) {
+  fetch(DEBUG_SERVER_URL, {
+    method: 'POST',
+    body: JSON.stringify({ sessionId: DEBUG_SESSION_ID, runId: 'pre', hypothesisId, location, msg: '[DEBUG] ' + msg, data: data ?? {}, ts: Date.now() }),
+    headers: { 'Content-Type': 'application/json' },
+  }).catch(() => {});
+}
+// #endregion
+
+/**
+ * Clean up extra spaces inserted by pdfjs between CJK characters.
+ * pdfjs-dist often extracts each CJK glyph as a separate text item,
+ * and join(' ') inserts spaces between them, breaking all downstream
+ * regex patterns and confusing AI parsing.
+ *
+ * Example: "2 0 2 4 . 1 2 - 2 0 2 5 . 0 6 比 亚 迪 汽 车 → 2024.12-2025.06 比亚迪汽车"
+ */
+function cleanCjkSpacing(text: string): string {
+  return text.replace(
+    /([一-鿿぀-ゟ゠-ヿ가-힯])\s+(?=[一-鿿぀-ゟ゠-ヿ가-힯])/g,
+    '$1'
+  );
+}
 
 export interface ImportResult {
   data: Partial<ResumeDataV1> | ResumeDataAny;
@@ -32,6 +60,9 @@ export async function importResumeFromPdf(
   file: File,
   onStage?: (stage: string) => void
 ): Promise<ImportResult> {
+  // #region debug-point A:import-start
+  debugLog('A', 'importPdf.ts:importResumeFromPdf', 'Start importing PDF', { fileName: file.name, size: file.size });
+  // #endregion
   const pdfjsLib = await getPdfjs();
   onStage?.('正在读取文件...');
 
@@ -57,6 +88,9 @@ export async function importResumeFromPdf(
         console.log('[PDF Import] Found marker in metadata field:', field);
         const jsonResult = await tryParseEmbeddedJson(value);
         if (jsonResult) {
+          // #region debug-point A:metadata-json
+          debugLog('A', 'importPdf.ts:importResumeFromPdf', 'Returning embedded_json from metadata', { hasBlocks: Array.isArray((jsonResult as any).blocks), blockCount: (jsonResult as any).blocks?.length ?? 0 });
+          // #endregion
           return { data: jsonResult, source: 'embedded_json' };
         }
       }
@@ -96,6 +130,14 @@ export async function importResumeFromPdf(
     }
   }
 
+  // Clean up CJK spacing (pdfjs inserts spaces between CJK glyphs)
+  fullText = cleanCjkSpacing(fullText);
+  // Re-check meaningful text after cleanup
+  const cleanCheck = fullText.replace(/[^一-龥a-zA-Z0-9]/g, '');
+  if (cleanCheck.length > 20) {
+    hasMeaningfulText = true;
+  }
+
   // DEBUG: log extracted text to console
   console.log('[PDF Import] Extracted text length:', fullText.length);
   console.log('[PDF Import] Has meaningful text:', hasMeaningfulText);
@@ -107,6 +149,9 @@ export async function importResumeFromPdf(
   onStage?.('正在解析 PDF 数据...');
   const jsonResult = await tryParseEmbeddedJson(fullText);
   if (jsonResult) {
+    // #region debug-point A:text-json
+    debugLog('A', 'importPdf.ts:importResumeFromPdf', 'Returning embedded_json from extracted text', { hasBlocks: Array.isArray((jsonResult as any).blocks), blockCount: (jsonResult as any).blocks?.length ?? 0 });
+    // #endregion
     return { data: jsonResult, source: 'embedded_json' };
   }
 
@@ -130,10 +175,16 @@ export async function importResumeFromPdf(
     console.log('[PDF Import] Trying AI parsing...');
     onStage?.('正在通过 AI 解析简历信息...');
     const aiResult = await parseWithAI(sourceText);
+    // #region debug-point A:ai-result
+    debugLog('A', 'importPdf.ts:importResumeFromPdf', 'AI parse result', { success: aiResult.success, hasData: !!aiResult.data, blockCount: aiResult.data?.blocks?.length ?? 0, error: aiResult.error });
+    // #endregion
     if (aiResult.success && aiResult.data) {
       const hasBlocks = aiResult.data.blocks && aiResult.data.blocks.length > 0;
       if (hasBlocks) {
         console.log('[PDF Import] AI parsing succeeded with', aiResult.data.blocks.length, 'blocks');
+        // #region debug-point A:ai-return
+        debugLog('A', 'importPdf.ts:importResumeFromPdf', 'Returning ai_parse', { blockCount: aiResult.data.blocks.length, blockTypes: aiResult.data.blocks.map((b: any) => b.type), blockLabels: aiResult.data.blocks.map((b: any) => b.label) });
+        // #endregion
         return {
           data: aiResult.data,
           source: isOcr ? 'ocr_parse' : 'ai_parse',
@@ -145,6 +196,9 @@ export async function importResumeFromPdf(
   }
 
   // Step 4: Fall back to regex-based text parsing
+  // #region debug-point A:source-text
+  debugLog('A', 'importPdf.ts:importResumeFromPdf', 'Source text for text_parse', { isOcr, length: sourceText.length, firstChars: sourceText.slice(0, 500), lastChars: sourceText.slice(-300) });
+  // #endregion
   const textParsed = parseResumeText(sourceText);
   const hasAnyData =
     textParsed.personalInfo?.fullName ||
@@ -154,9 +208,15 @@ export async function importResumeFromPdf(
     textParsed.skills?.length;
 
   if (hasAnyData) {
+    // #region debug-point A:text-parse-return
+    debugLog('A', 'importPdf.ts:importResumeFromPdf', 'Returning text_parse', { hasPersonalInfo: !!textParsed.personalInfo?.fullName, workCount: textParsed.workExperience?.length ?? 0, eduCount: textParsed.education?.length ?? 0, skillCount: textParsed.skills?.length ?? 0 });
+    // #endregion
     return { data: textParsed, source: 'text_parse' };
   }
 
+  // #region debug-point A:none-return
+  debugLog('A', 'importPdf.ts:importResumeFromPdf', 'Returning none', {});
+  // #endregion
   return { data: {}, source: 'none' };
 }
 
@@ -368,6 +428,63 @@ function isSectionHeader(line: string): boolean {
   return SECTION_HEADERS.some(h => lower.includes(h));
 }
 
+interface SectionRanges {
+  header?: string[];
+  summary?: string[];
+  work?: string[];
+  education?: string[];
+  skills?: string[];
+  projects?: string[];
+}
+
+const SECTION_MATCHERS: { key: keyof SectionRanges; headers: string[] }[] = [
+  { key: 'summary', headers: ['professional summary', 'summary', 'profile', 'about me', '个人优势', '个人总结', '自我评价', '个人简介', '关于我'] },
+  { key: 'work', headers: ['experience', 'work experience', 'employment', '工作经历', '工作经验', '职业经历'] },
+  { key: 'education', headers: ['education', '教育背景', '教育经历', '学历'] },
+  { key: 'skills', headers: ['skills', 'technical skills', 'core competencies', '技能', '专业技能', '技术栈'] },
+  { key: 'projects', headers: ['projects', '项目经历', '项目经验', '项目'] },
+];
+
+function classifySection(line: string): keyof SectionRanges | null {
+  const lower = line.toLowerCase().trim();
+  for (const matcher of SECTION_MATCHERS) {
+    for (const header of matcher.headers) {
+      if (lower === header || lower.startsWith(header) || lower.endsWith(header)) {
+        return matcher.key;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Split resume text lines into logical sections.
+ */
+function splitSections(lines: string[]): SectionRanges {
+  const sections: SectionRanges = {};
+  let currentKey: keyof SectionRanges | null = 'header';
+  let currentLines: string[] = [];
+
+  for (const line of lines) {
+    const sectionKey = classifySection(line);
+    if (sectionKey) {
+      if (currentKey && currentLines.length > 0) {
+        sections[currentKey] = (sections[currentKey] || []).concat(currentLines);
+      }
+      currentKey = sectionKey;
+      currentLines = [];
+    } else if (currentKey) {
+      currentLines.push(line);
+    }
+  }
+
+  if (currentKey && currentLines.length > 0) {
+    sections[currentKey] = (sections[currentKey] || []).concat(currentLines);
+  }
+
+  return sections;
+}
+
 /**
  * Find all date ranges in the text and their line indices.
  */
@@ -505,50 +622,50 @@ function tryParseChineseCompactLine(line: string): { company?: string; position?
   const afterDate = line.slice(match[0].length).trim();
   if (!afterDate) return null;
 
-  // Try to identify company and position from the remaining text
-  // Strategy: look for common position keywords to split company and position
-  const positionKeywords = [
-    '工程师', '开发', '经理', '总监', '主管', '设计师', '架构师', '负责人',
-    '顾问', '专员', '助理', '分析师', '研究员', '总裁', '副总裁', '技术官',
-    '工程师', 'Developer', 'Engineer', 'Manager', 'Director', 'Lead',
-    'Architect', 'Designer', 'Analyst', 'Consultant', 'Specialist',
-    'Intern', '前端', '后端', '全栈', '测试', '运维', '产品', '运营',
-  ];
-
-  // Find the earliest position keyword in the text
-  let positionStart = -1;
-  let matchedKeyword = '';
-  for (const keyword of positionKeywords) {
-    const idx = afterDate.indexOf(keyword);
-    if (idx !== -1 && (positionStart === -1 || idx < positionStart)) {
-      positionStart = idx;
-      matchedKeyword = keyword;
+  // Split company and position+description using 2+ spaces as separator
+  const splitBySpaces = afterDate.split(/\s{3,}/);
+  let company: string;
+  let restAfterCompany: string;
+  if (splitBySpaces.length >= 2 && splitBySpaces[0].trim()) {
+    company = splitBySpaces[0].trim();
+    restAfterCompany = splitBySpaces.slice(1).join(' ').trim();
+  } else {
+    // Fall back to 2-space separator
+    const spaceParts = afterDate.split(/\s{2,}/);
+    if (spaceParts.length >= 2 && spaceParts[0].trim()) {
+      company = spaceParts[0].trim();
+      restAfterCompany = spaceParts.slice(1).join(' ').trim();
+    } else {
+      // No clear separation — treat whole text as position
+      company = '';
+      restAfterCompany = afterDate;
     }
   }
 
-  if (positionStart === -1) {
-    // No position keyword found — treat first part as company, rest as description
-    return { company: afterDate, description: '' };
-  }
+  // Position ends before a number marker (like "1."), separator, or end of text
+  const posEndRegex = /^(.+?)(?=\s+\d+[.．、]|\s+[一二三四五六七八九十][、.]\s*|\s+[-–—]\s*|\s{3,}|\s+负责|\s+参与|\s+主导|\s+独立|\s+带领|$)/;
+  const posEndMatch = restAfterCompany.match(posEndRegex);
+  const position = posEndMatch ? posEndMatch[1].trim() : restAfterCompany;
 
-  // Extract company (everything before the position keyword)
-  const company = afterDate.slice(0, positionStart).trim();
-
-  // Extract position: find the end of the position title
-  // Position usually ends before a number (like "1."), a Chinese number, or certain punctuation
-  const afterKeyword = afterDate.slice(positionStart);
-  const positionEndMatch = afterKeyword.match(/^(.+?)(?=\s+\d+[.．、]|\s+[一二三四五六七八九十][、.]\s*|\s+[-–—]\s*|\s{3,}|\s+负责|\s+参与|\s+主导|\s+独立|\s+带领|$)/);
-  const position = positionEndMatch ? positionEndMatch[1].trim() : afterKeyword.trim();
-
-  // Description is everything after the position
-  const descriptionStart = positionStart + position.length;
-  const description = afterDate.slice(descriptionStart).trim().replace(/^[.．、\s]+/, '');
+  // Description is everything after the position title
+  const descStart = restAfterCompany.indexOf(position) + position.length;
+  const description = restAfterCompany.slice(descStart).trim().replace(/^[.\s、，\-–—]+/, '');
 
   return {
     company: company || '',
     position: position || '',
     description: description || '',
   };
+}
+
+function collectDescription(lines: string[]): string {
+  const descLines: string[] = [];
+  for (const line of lines) {
+    if (isSectionHeader(line)) break;
+    if (line.length < 3) continue;
+    descLines.push(line);
+  }
+  return descLines.join('\n');
 }
 
 /**
@@ -560,8 +677,11 @@ function parseWorkExperience(lines: string[]): WorkExperience[] | undefined {
 
   const entries: WorkExperience[] = [];
 
-  for (const dr of dateRanges) {
+  for (let i = 0; i < dateRanges.length; i++) {
+    const dr = dateRanges[i];
     const idx = dr.lineIndex;
+    const nextIdx = i + 1 < dateRanges.length ? dateRanges[i + 1].lineIndex : lines.length;
+    const entryLines = lines.slice(idx, nextIdx);
     const line = lines[idx];
 
     // Try compact format first
@@ -574,7 +694,7 @@ function parseWorkExperience(lines: string[]): WorkExperience[] | undefined {
         position: compact.position || '',
         startDate,
         endDate,
-        description: '',
+        description: collectDescription(entryLines.slice(1)),
       });
       continue;
     }
@@ -589,7 +709,7 @@ function parseWorkExperience(lines: string[]): WorkExperience[] | undefined {
         position: chineseCompact.position || '',
         startDate,
         endDate,
-        description: chineseCompact.description || '',
+        description: chineseCompact.description || collectDescription(entryLines.slice(1)),
       });
       continue;
     }
@@ -597,54 +717,46 @@ function parseWorkExperience(lines: string[]): WorkExperience[] | undefined {
     // Multi-line format: company and position on adjacent lines
     let company = '';
     let position = '';
-    let startDate = '';
-    let endDate = '';
 
-    // Parse dates from the current line
-    const dates = normalizeDateRange(dr.dateStr);
-    startDate = dates.startDate;
-    endDate = dates.endDate;
+    const { startDate, endDate } = normalizeDateRange(dr.dateStr);
 
-    // Look backward for company/position names
-    const lookBackLines: string[] = [];
-    for (let j = idx - 1; j >= Math.max(0, idx - 4); j--) {
-      const prevLine = lines[j];
-      if (isSectionHeader(prevLine)) break;
-      if (dateRanges.some(d => d.lineIndex === j)) break; // Another entry
-      lookBackLines.unshift(prevLine);
-    }
-
-    // Classify look-back lines
-    const classified: { type: 'company' | 'position' | 'other'; text: string }[] = [];
-    for (const l of lookBackLines) {
-      if (looksLikePosition(l) && !looksLikeCompany(l)) {
-        classified.push({ type: 'position', text: l });
-      } else if (looksLikeCompany(l)) {
-        classified.push({ type: 'company', text: l });
-      } else {
-        classified.push({ type: 'other', text: l });
+    // Look backward for company/position names within this entry's range
+    if (idx > 0) {
+      const prevLine = lines[idx - 1];
+      if (prevLine && !isSectionHeader(prevLine) &&
+          !dateRanges.some(d => d.lineIndex === idx - 1)) {
+        const parts = prevLine.split(/\s{3,}/);
+        if (parts.length >= 2) {
+          company = parts[0].trim();
+          position = parts.slice(1).join(' ').trim();
+        } else {
+          const sp2 = prevLine.match(/^(.+?\S)\s{2,}(\S.+)$/);
+          if (sp2) {
+            company = sp2[1].trim();
+            position = sp2[2].trim();
+          } else if (looksLikePosition(prevLine)) {
+            position = prevLine;
+          } else {
+            company = prevLine;
+          }
+        }
       }
     }
 
-    // Assign based on classification
-    for (const c of classified) {
-      if (c.type === 'company' && !company) company = c.text;
-      else if (c.type === 'position' && !position) position = c.text;
-      else if (c.type === 'other' && !company) company = c.text;
-      else if (c.type === 'other' && !position) position = c.text;
-    }
-
-    // Also look at the current line itself (before the date text)
-    const beforeDate = line.replace(dr.dateStr, '').trim();
-    if (beforeDate) {
-      const separators = /[|,•·\-]/;
-      const parts = beforeDate.split(separators).map(s => s.trim()).filter(Boolean);
-      if (parts.length >= 2 && !company) {
-        company = parts[0];
-        position = parts[1];
-      } else if (parts.length === 1) {
-        if (!position && looksLikePosition(parts[0])) position = parts[0];
-        else if (!company) company = parts[0];
+    if (!company && !position) {
+      for (let j = idx - 2; j >= Math.max(0, idx - 4); j--) {
+        const pl = lines[j];
+        if (!pl || pl.length <= 1) continue;
+        if (isSectionHeader(pl)) break;
+        if (dateRanges.some(d => d.lineIndex === j)) break;
+        const parts = pl.split(/\s{3,}/);
+        if (parts.length >= 2) {
+          company = parts[0].trim();
+          position = parts.slice(1).join(' ').trim();
+          break;
+        }
+        if (looksLikePosition(pl) && !company) position = pl;
+        else company = pl;
       }
     }
 
@@ -654,7 +766,111 @@ function parseWorkExperience(lines: string[]): WorkExperience[] | undefined {
       position: position || '',
       startDate,
       endDate,
-      description: '',
+      description: collectDescription(entryLines.slice(1)),
+    });
+  }
+
+  return entries.length > 0 ? entries : undefined;
+}
+
+function extractTechnologies(text: string): string[] {
+  return text
+    .split(/[,，、;；/+|]/)
+    .map((t) => t.trim())
+    .filter((t) => t.length > 0 && t.length < 30);
+}
+
+function looksLikeProjectSection(lines: string[]): boolean {
+  const joined = lines.join('\n').toLowerCase();
+  const markers = ['项目概述', '项目介绍', '项目职责', '技术栈', '使用技术', 'project overview', 'tech stack', 'responsibilities'];
+  return markers.some((m) => joined.includes(m));
+}
+
+function parseProjects(lines: string[]): ProjectEntry[] | undefined {
+  const dateRanges = findDateRanges(lines);
+  if (dateRanges.length === 0) return undefined;
+
+  const entries: ProjectEntry[] = [];
+
+  for (let i = 0; i < dateRanges.length; i++) {
+    const dr = dateRanges[i];
+    const idx = dr.lineIndex;
+    const nextIdx = i + 1 < dateRanges.length ? dateRanges[i + 1].lineIndex : lines.length;
+    const entryLines = lines.slice(idx, nextIdx);
+
+    let name = '';
+    let role = '';
+    for (let j = idx - 1; j >= Math.max(0, idx - 4); j--) {
+      const pl = lines[j];
+      if (!pl || pl.length <= 1) continue;
+      if (isSectionHeader(pl)) break;
+      if (dateRanges.some((d) => d.lineIndex === j)) break;
+      const parts = pl.split(/\s{3,}/);
+      if (parts.length >= 2) {
+        name = parts[0].trim();
+        role = parts.slice(1).join(' ').trim();
+        break;
+      }
+      const sp2 = pl.match(/^(.+?\S)\s{2,}(\S.+)$/);
+      if (sp2) {
+        name = sp2[1].trim();
+        role = sp2[2].trim();
+        break;
+      }
+      if (!name) name = pl;
+    }
+
+    const { startDate, endDate } = normalizeDateRange(dr.dateStr);
+
+    const technologies: string[] = [];
+    const descParts: string[] = [];
+    let inTechStack = false;
+
+    for (const line of entryLines.slice(1)) {
+      if (isSectionHeader(line)) break;
+      const lower = line.toLowerCase();
+      if (
+        lower.includes('技术栈') ||
+        lower.includes('tech stack') ||
+        lower.includes('technologies') ||
+        lower.includes('使用技术') ||
+        lower.includes('技术')
+      ) {
+        inTechStack = true;
+        const techText = line.replace(/技术栈[：:]|tech stack[：:]|technologies[：:]|使用技术[：:]|技术[：:]/gi, '').trim();
+        if (techText) {
+          technologies.push(...extractTechnologies(techText));
+        }
+        continue;
+      }
+      if (
+        lower.includes('项目概述') ||
+        lower.includes('项目介绍') ||
+        lower.includes('project overview') ||
+        lower.includes('项目职责') ||
+        lower.includes('responsibilities')
+      ) {
+        inTechStack = false;
+        continue;
+      }
+      if (inTechStack) {
+        technologies.push(...extractTechnologies(line));
+      } else {
+        descParts.push(line);
+      }
+    }
+
+    const description = descParts.join('\n').trim();
+
+    if (!name && !description && technologies.length === 0) continue;
+
+    entries.push({
+      id: uuidv4(),
+      name: name || '',
+      description,
+      technologies,
+      startDate,
+      endDate,
     });
   }
 
@@ -837,24 +1053,118 @@ function parseSkills(lines: string[]): Skill[] | undefined {
  * Uses regex patterns to extract structured data (time ranges, companies, positions)
  * instead of relying on section headers.
  */
+/**
+ * Parse summary/professional advantage section from text lines.
+ * Looks for summary section headers and extracts the content
+ * between the header and the first work experience entry.
+ */
+function parseSummary(lines: string[], firstDateLineIndex: number): string {
+  const SUMMARY_HEADERS = [
+    'professional summary', 'summary', 'profile', 'about me',
+    '个人优势', '个人总结', '自我评价', '个人简介', '关于我',
+  ];
+
+  // Look for a summary section header
+  for (let i = 0; i < Math.min(firstDateLineIndex, lines.length); i++) {
+    const lower = lines[i].toLowerCase().trim();
+    if (SUMMARY_HEADERS.some(h => lower === h || lower.startsWith(h) || lower.endsWith(h))) {
+      // Collect content lines until the next section or date line
+      const contentLines: string[] = [];
+      for (let j = i + 1; j < firstDateLineIndex; j++) {
+        const line = lines[j].trim();
+        if (!line || SECTION_HEADERS.some(h => line.toLowerCase().includes(h))) continue;
+        if (findDateRanges([line]).length > 0) break;
+        contentLines.push(line);
+      }
+      return contentLines.join('\n');
+    }
+  }
+
+  // Fallback: if the first date range is far enough from the start,
+  // take all lines between line 1 and the first date as summary
+  if (firstDateLineIndex > 3 && firstDateLineIndex < 20) {
+    const contentLines: string[] = [];
+    for (let j = 1; j < firstDateLineIndex; j++) {
+      const line = lines[j].trim();
+      if (!line || isSectionHeader(line)) continue;
+      contentLines.push(line);
+    }
+    if (contentLines.length >= 2) {
+      return contentLines.join('\n');
+    }
+  }
+
+  return '';
+}
+
+function extractNameFromHeader(headerLines: string[], email: string, phone: string): string {
+  // Candidates: short lines that appear before email/phone or before any section header.
+  for (const line of headerLines) {
+    if (line.length < 4 || line.length > 20) continue;
+    if (line.includes('@')) continue;
+    if (/\d{4}/.test(line) && (line.includes(phone) || line.includes(email))) continue;
+    if (isSectionHeader(line)) continue;
+    if (looksLikePosition(line)) continue;
+    // Chinese names are typically 2-4 CJK characters; also allow English names.
+    const cjkCount = (line.match(/[\u4e00-\u9fa5]/g) || []).length;
+    if (cjkCount >= 2 || /^[A-Za-z]+\s*[A-Za-z]+$/.test(line)) {
+      return line;
+    }
+  }
+  const first = headerLines[0] || '';
+  return first.length < 50 ? first : '';
+}
+
 function parseResumeText(text: string): Partial<ResumeDataV1> {
   const emailMatch = text.match(/[\w.-]+@[\w.-]+\.\w+/);
   const phoneMatch = text.match(/(\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/);
   const lines = splitIntoLines(text);
-  const firstLine = lines[0] || '';
+  const sections = splitSections(lines);
+  console.log('[PDF Import] Sections:', Object.fromEntries(Object.entries(sections).map(([k, v]) => [k, v?.length ?? 0])));
 
-  return {
+  // Use header section for name; fallback to all lines before first section.
+  const headerLines = sections.header || lines;
+  const fullName = extractNameFromHeader(headerLines, emailMatch?.[0] || '', phoneMatch?.[0] || '');
+  console.log('[PDF Import] Header lines preview:', headerLines.slice(0, 10));
+
+  const workLines = sections.work || lines;
+  const eduLines = sections.education || lines;
+  const summaryLines = sections.summary || lines;
+  const skillLines = sections.skills || lines;
+  const projectLines = sections.projects || (looksLikeProjectSection(lines) ? lines : undefined);
+
+  const workDateRanges = findDateRanges(workLines);
+  const firstDateLineIndex = workDateRanges.length > 0 ? workDateRanges[0].lineIndex : workLines.length;
+
+  // If the document looks like a project portfolio and has no explicit work section,
+  // parse it as projects instead of work experience to avoid dumping descriptions into titles.
+  const shouldParseAsProjects = !!projectLines && !sections.work;
+  console.log('[PDF Import] shouldParseAsProjects:', shouldParseAsProjects, 'hasProjectSection:', !!sections.projects);
+
+  const result = {
     personalInfo: {
-      fullName: firstLine.length < 50 ? firstLine : '',
+      fullName,
       email: emailMatch?.[0] || '',
       phone: phoneMatch?.[0] || '',
       location: '',
       linkedIn: '',
       website: '',
-      summary: '',
+      summary: parseSummary(summaryLines, firstDateLineIndex),
     },
-    workExperience: parseWorkExperience(lines),
-    education: parseEducation(lines),
-    skills: parseSkills(lines),
+    workExperience: shouldParseAsProjects ? undefined : parseWorkExperience(workLines),
+    education: parseEducation(eduLines),
+    skills: parseSkills(skillLines),
+    projects: shouldParseAsProjects ? parseProjects(projectLines!) : undefined,
   } as Partial<ResumeDataV1>;
+
+  // #region debug-point A:text-parse-detail
+  debugLog('A', 'importPdf.ts:parseResumeText', 'parseResumeText detail', {
+    personalInfo: result.personalInfo,
+    workExperience: result.workExperience?.map((e: any) => ({ company: e.company, position: e.position, startDate: e.startDate, endDate: e.endDate, descriptionPreview: e.description?.slice(0, 200) })),
+    education: result.education?.map((e: any) => ({ institution: e.institution, degree: e.degree, field: e.field, startDate: e.startDate, endDate: e.endDate })),
+    skills: result.skills?.map((s: any) => ({ category: s.category, itemCount: s.items?.length, itemsPreview: s.items?.slice(0, 20) })),
+  });
+  // #endregion
+
+  return result;
 }

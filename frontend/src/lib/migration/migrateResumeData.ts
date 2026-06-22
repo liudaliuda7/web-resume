@@ -1,8 +1,20 @@
 import { v4 as uuidv4 } from 'uuid';
 import { ResumeDataV1, ResumeDataV2, ResumeDataV3, I18nMetadata, createDefaultBlocks } from '@/types/resume';
-import { ResumeBlock, HeaderBlockData, TextBlockData, TimelineBlockData, TimelineEntry, TagCloudBlockData, Localizable } from '@/types/blocks';
+import { ResumeBlock, HeaderBlockData, TextBlockData, TimelineBlockData, TimelineEntry, TagCloudBlockData, Localizable, BLOCK_TYPE_LABELS } from '@/types/blocks';
 import { TemplateConfig, DEFAULT_TEMPLATE_CONFIG, LegacyTemplateConfig } from '@/types/template';
 import { detectLocale, wrapInLocale } from '@/lib/i18n/resolveLocale';
+
+// #region debug-point helpers
+const DEBUG_SERVER_URL = 'http://127.0.0.1:7777/event';
+const DEBUG_SESSION_ID = 'pdf-import-content-mismatch';
+function debugLog(hypothesisId: string, location: string, msg: string, data?: any) {
+  fetch(DEBUG_SERVER_URL, {
+    method: 'POST',
+    body: JSON.stringify({ sessionId: DEBUG_SESSION_ID, runId: 'pre', hypothesisId, location, msg: '[DEBUG] ' + msg, data: data ?? {}, ts: Date.now() }),
+    headers: { 'Content-Type': 'application/json' },
+  }).catch(() => {});
+}
+// #endregion
 
 function isV1Data(data: any): data is ResumeDataV1 {
   return data && !data.version && 'personalInfo' in data;
@@ -95,14 +107,31 @@ function migrateBlockDataToV3(block: any, locale: string): any {
   return data;
 }
 
+function getBlockLabelForMigration(block: any, defaultLocale: string): Localizable<string> {
+  if (block.type === 'timeline' && block.data?.variant === 'education') {
+    return { zh: '教育经历', en: 'Education' };
+  }
+  if (block.type === 'timeline' && block.data?.variant === 'work') {
+    return { zh: '工作经历', en: 'Work Experience' };
+  }
+  return BLOCK_TYPE_LABELS[block.type as keyof typeof BLOCK_TYPE_LABELS] || wrapLocalizable(block.label, defaultLocale);
+}
+
 function migrateV2ToV3(data: ResumeDataV2): ResumeDataV3 {
   const defaultLocale = detectDefaultLocale(data.blocks);
+  // #region debug-point B:v2-v3-start
+  debugLog('B', 'migrateResumeData.ts:migrateV2ToV3', 'Migrating V2 to V3', { defaultLocale, blockCount: data.blocks.length, blockLabels: data.blocks.map((b: any) => b.label) });
+  // #endregion
 
   const blocks: ResumeBlock[] = data.blocks.map((block: any) => ({
     ...block,
-    label: wrapLocalizable(block.label, defaultLocale),
+    label: getBlockLabelForMigration(block, defaultLocale),
     data: migrateBlockDataToV3(block, defaultLocale),
   }));
+
+  // #region debug-point B:v2-v3-end
+  debugLog('B', 'migrateResumeData.ts:migrateV2ToV3', 'Migrated V2 to V3', { blockCount: blocks.length, blockLabels: blocks.map((b: any) => b.label) });
+  // #endregion
 
   const i18n: I18nMetadata = {
     defaultLocale,
@@ -132,7 +161,7 @@ function migrateV1ToV2(data: ResumeDataV1): ResumeDataV2 {
   blocks.push({
     id: uuidv4(),
     type: 'header',
-    label: 'Header',
+    label: BLOCK_TYPE_LABELS.header,
     icon: 'Person',
     visible: true,
     order: 0,
@@ -145,7 +174,7 @@ function migrateV1ToV2(data: ResumeDataV1): ResumeDataV2 {
     blocks.push({
       id: uuidv4(),
       type: 'text',
-      label: 'Professional Summary',
+      label: BLOCK_TYPE_LABELS.text,
       icon: 'Notes',
       visible: true,
       order: 1,
@@ -167,7 +196,7 @@ function migrateV1ToV2(data: ResumeDataV1): ResumeDataV2 {
     blocks.push({
       id: uuidv4(),
       type: 'timeline',
-      label: 'Work Experience',
+      label: { zh: '工作经历', en: 'Work Experience' },
       icon: 'Work',
       visible: true,
       order: 2,
@@ -190,12 +219,25 @@ function migrateV1ToV2(data: ResumeDataV1): ResumeDataV2 {
     blocks.push({
       id: uuidv4(),
       type: 'timeline',
-      label: 'Education',
+      label: { zh: '教育经历', en: 'Education' },
       icon: 'School',
       visible: true,
       order: 3,
       removable: true,
       data: timelineData,
+    });
+  }
+
+  if (data.projects && data.projects.length > 0) {
+    blocks.push({
+      id: uuidv4(),
+      type: 'projects',
+      label: BLOCK_TYPE_LABELS.projects,
+      icon: 'Code',
+      visible: true,
+      order: 4,
+      removable: true,
+      data: { entries: data.projects },
     });
   }
 
@@ -210,10 +252,10 @@ function migrateV1ToV2(data: ResumeDataV1): ResumeDataV2 {
     blocks.push({
       id: uuidv4(),
       type: 'tagCloud',
-      label: 'Skills',
+      label: BLOCK_TYPE_LABELS.tagCloud,
       icon: 'LocalOffer',
       visible: true,
-      order: 4,
+      order: 5,
       removable: true,
       data: tagCloudData,
     });

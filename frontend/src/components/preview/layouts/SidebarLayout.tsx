@@ -3,6 +3,7 @@ import { TemplateConfig } from '@/types/template';
 import { HeaderBlockData, TagCloudBlockData } from '@/types/blocks';
 import { BlockRenderer } from '../BlockRenderer';
 import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 
 export interface LayoutProps {
   data: ResumeData;
@@ -10,7 +11,7 @@ export interface LayoutProps {
 }
 
 export function SidebarLayout({ data, config }: LayoutProps) {
-  const { t, dir } = useLocale();
+  const { t, tContent, dir } = useLocale();
   const isRtl = dir === 'rtl';
 
   const cssVars = {
@@ -28,7 +29,7 @@ export function SidebarLayout({ data, config }: LayoutProps) {
   const contactItems = [
     { label: 'Email', value: headerData.email },
     { label: 'Phone', value: headerData.phone },
-    { label: 'Location', value: t(headerData.location) },
+    { label: 'Location', value: tContent(headerData.location) },
     { label: 'LinkedIn', value: headerData.linkedIn },
     { label: 'Website', value: headerData.website },
   ].filter((item) => item.value);
@@ -72,7 +73,7 @@ export function SidebarLayout({ data, config }: LayoutProps) {
           fontFamily: 'var(--font-family)',
           lineHeight: '1.2',
         }}>
-          {t(headerData.fullName) || 'Your Name'}
+          {tContent(headerData.fullName) || t(UI.placeholderYourName)}
         </h1>
 
         {contactItems.length > 0 && (
@@ -114,13 +115,13 @@ export function SidebarLayout({ data, config }: LayoutProps) {
                   marginBottom: '8px',
                   letterSpacing: '0.5px',
                 }}>
-                  {t(block.label)}
+                  {tContent(block.label)}
                 </h3>
                 {tagData.categories.map((cat) => (
                   <div key={cat.id} style={{ marginBottom: '8px' }}>
-                    {t(cat.category) && (
+                    {tContent(cat.category) && (
                       <div style={{ fontWeight: 600, fontSize: '9pt', color: 'var(--color-text)', marginBottom: '2px' }}>
-                        {t(cat.category)}
+                        {tContent(cat.category)}
                       </div>
                     )}
                     <div style={{ fontSize: '9pt', color: 'var(--color-secondary)' }}>

@@ -1,4 +1,4 @@
-import { ResumeBlock, HeaderBlockData, TextBlockData, TimelineBlockData, TagCloudBlockData } from './blocks';
+import { ResumeBlock, HeaderBlockData, TextBlockData, TimelineBlockData, TagCloudBlockData, ProjectEntry, BLOCK_TYPE_LABELS } from './blocks';
 import { TemplateConfig } from './template';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -44,6 +44,7 @@ export interface ResumeDataV1 {
   workExperience: WorkExperience[];
   education: Education[];
   skills: Skill[];
+  projects?: ProjectEntry[];
   templateConfig?: TemplateConfig;
 }
 
@@ -87,7 +88,7 @@ export function createDefaultBlocks(): ResumeBlock[] {
     {
       id: uuidv4(),
       type: 'header',
-      label: 'Header',
+      label: BLOCK_TYPE_LABELS.header,
       icon: 'Person',
       visible: true,
       order: 0,
@@ -97,7 +98,7 @@ export function createDefaultBlocks(): ResumeBlock[] {
     {
       id: uuidv4(),
       type: 'text',
-      label: 'Professional Summary',
+      label: BLOCK_TYPE_LABELS.text,
       icon: 'Notes',
       visible: true,
       order: 1,
@@ -107,7 +108,7 @@ export function createDefaultBlocks(): ResumeBlock[] {
     {
       id: uuidv4(),
       type: 'timeline',
-      label: 'Work Experience',
+      label: BLOCK_TYPE_LABELS.timeline,
       icon: 'Work',
       visible: true,
       order: 2,
@@ -117,7 +118,7 @@ export function createDefaultBlocks(): ResumeBlock[] {
     {
       id: uuidv4(),
       type: 'timeline',
-      label: 'Education',
+      label: { zh: '教育经历', en: 'Education' },
       icon: 'School',
       visible: true,
       order: 3,
@@ -127,7 +128,7 @@ export function createDefaultBlocks(): ResumeBlock[] {
     {
       id: uuidv4(),
       type: 'tagCloud',
-      label: 'Skills',
+      label: BLOCK_TYPE_LABELS.tagCloud,
       icon: 'LocalOffer',
       visible: true,
       order: 4,

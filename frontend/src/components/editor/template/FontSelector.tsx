@@ -2,6 +2,8 @@
 
 import { Box, Typography, Select, MenuItem, FormControl } from '@mui/material';
 import { useResumeStore } from '@/store/useResumeStore';
+import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 import { FontFamily } from '@/types/template';
 
 const fontOptions: { family: FontFamily; category: string }[] = [
@@ -18,10 +20,11 @@ export function FontSelector() {
   const font = useResumeStore((s) => s.templateConfig.font);
   const setFontFamily = useResumeStore((s) => s.setFontFamily);
   const setFontSize = useResumeStore((s) => s.setFontSize);
+  const { t } = useLocale();
 
   return (
     <Box>
-      <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>Typography</Typography>
+      <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 600 }}>{t(UI.designTypography)}</Typography>
 
       <FormControl fullWidth size="small" sx={{ mb: 1 }}>
         <Select
@@ -39,7 +42,7 @@ export function FontSelector() {
 
       <Box sx={{ display: 'flex', gap: 1 }}>
         <Box sx={{ flex: 1 }}>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>Heading</Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t(UI.fontHeading)}</Typography>
           <Select
             fullWidth
             size="small"
@@ -53,7 +56,7 @@ export function FontSelector() {
           </Select>
         </Box>
         <Box sx={{ flex: 1 }}>
-          <Typography variant="caption" sx={{ color: 'text.secondary' }}>Body</Typography>
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>{t(UI.fontBody)}</Typography>
           <Select
             fullWidth
             size="small"

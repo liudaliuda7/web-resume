@@ -1,6 +1,7 @@
 import { HeaderBlockData, Localizable } from '@/types/blocks';
 import { TemplateConfig } from '@/types/template';
 import { useLocale } from '@/hooks/useLocale';
+import { UI } from '@/lib/i18n/uiTranslations';
 
 interface Props {
   personalInfo: HeaderBlockData;
@@ -9,17 +10,17 @@ interface Props {
 }
 
 export function HeaderSection({ personalInfo, config, variant = 'centered' }: Props) {
-  const { t } = useLocale();
+  const { t, tContent } = useLocale();
 
   const contactItems = [
     personalInfo.email,
     personalInfo.phone,
-    t(personalInfo.location),
+    tContent(personalInfo.location),
     personalInfo.linkedIn,
     personalInfo.website,
   ].filter(Boolean);
 
-  const fullName = t(personalInfo.fullName) || 'Your Name';
+  const fullName = tContent(personalInfo.fullName) || t(UI.placeholderYourName);
 
   if (variant === 'compact') {
     return (
